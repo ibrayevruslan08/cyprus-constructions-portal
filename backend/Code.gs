@@ -25,7 +25,7 @@ function sheet_(name, cols) {
   let sh = ss.getSheetByName(name);
   if (!sh) {
     sh = ss.insertSheet(name); sh.appendRow(cols); sh.setFrozenRows(1);
-    sh.getRange(1, 1, 1, cols.length).setFontWeight('bold').setBackground('#423112').setFontColor('#E0C185');
+    sh.getRange(1, 1, 1, cols.length).setFontWeight('bold').setBackground('#2A2C2E').setFontColor('#A8D66A');
   }
   return sh;
 }
