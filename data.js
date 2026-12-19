@@ -2,7 +2,7 @@
 window.CC = {
   updated: '2026-12-18',
   /* Google Apps Script web-app URL (see backend/SETUP.md). */
-  api: '',
+  api: 'https://script.google.com/macros/s/AKfycbzbOOjNYyaSBCzJDaakr_FD9FdwezkzXep50r7tkReCWmtbizRLNPuoZVBcQgnV3-Lp/exec',
   company: {
     name: 'Cyprus Constructions',
     tag: 'Luxury Property Developer in North Cyprus',
