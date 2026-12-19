@@ -10,3 +10,8 @@ node tests/server-flow.js              # с сервером: вход с дву
 ```
 
 Каждая строка выводит `OK` или `FAIL`. В `server-flow.js` пароль админа — значение по умолчанию из `backend/Code.gs`.
+
+## Languages
+- `node tests/i18n-collect.js` — walks every screen, PDF and WhatsApp text in one language (LANG=en) and lists Russian texts with no translation (`/tmp/shots/missing-<lang>.json`).
+- `node tests/i18n-check.js` — EN/TR/PL/DE: no Russian left, no overflow on desktop and phone, PDF pages and WhatsApp text saved for review.
+Translations live in `i18n/dict.js` as `[Russian template, en, tr, pl, de]`; numbers are `{0}`, `{1}`….

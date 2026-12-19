@@ -2,6 +2,11 @@
 (() => {
 'use strict';
 const D = window.CC;
+const I18 = window.CCI18N || {LANGS:[['ru', 'Русский', 'RU']], tr:s => s, lang:'ru', watch(){}, set(){}};
+const PC = v => I18.pct ? I18.pct(v) : String(v).replace('.', ',') + '%';
+const kpLang = () => (OFFER && OFFER.lang) || I18.lang;
+const langSel = (cls = '') => I18.LANGS.length > 1 ? `<label class="lsel ${cls}" data-notr><span class="sr">Language</span><select data-lang aria-label="Language">${I18.LANGS.map(([k, n, c]) => `<option value="${k}"${I18.lang === k ? ' selected' : ''}>${c}</option>`).join('')}</select></label>` : '';
+const langHtml = (cls = '') => I18.LANGS.length > 1 ? `<div class="lng ${cls}" data-notr role="group" aria-label="Language">${I18.LANGS.map(([k, n, c]) => `<button type="button" data-act="lang" data-l="${k}" title="${n}" aria-pressed="${I18.lang === k}">${c}</button>`).join('')}</div>` : '';
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
 const num = v => {const n = parseFloat(String(v ?? '').replace(/\s/g, '').replace(',', '.')); return isFinite(n) ? n : 0};
@@ -135,7 +140,7 @@ function extrasHtml(price, pid, tid, opts){
   return `<section class="exbox${opts && opts.compact ? ' compact' : ''}"><div class="ex-h"><div><span class="eyebrow dk">Расходы покупателя сверх цены</span><h3>≈ ${money(tot)}</h3><small>${price ? 'Это ' + (tot / price * 100).toFixed(1).replace('.', ',') + '% от цены ' + money(price) : ''}</small></div>
     <div class="ex-o"><div class="seg sm" data-ex="first"><button aria-pressed="${o.first}" data-v="1">Первая недвижимость в ТРСК · 3%</button><button aria-pressed="${!o.first}" data-v="0">Не первая · 6%</button></div>
     <label class="fl sm"><span>Юрист, £</span><input type="number" min="0" step="100" data-ex="lawyer" value="${o.lawyer}"></label></div></div>
-  <div class="ex-rows">${ex.map(e => `<div class="ex-r"><div><b>${esc(e.n)}</b><small>${esc(e.when)}</small></div><em>${e.pct ? String(e.pct).replace('.', ',') + '%' : 'от ' + money(2000)}</em><strong>${money(e.amt)}</strong></div>`).join('')}</div>
+  <div class="ex-rows">${ex.map(e => `<div class="ex-r"><div><b>${esc(e.n)}</b><small>${esc(e.when)}</small></div><em>${e.pct ? PC(e.pct) : 'от ' + money(2000)}</em><strong>${money(e.amt)}</strong></div>`).join('')}</div>
   <div class="ex-t"><span>Цена юнита + расходы</span><b>${money(price + tot)}</b></div>
   <p class="muted">Ориентировочный расчёт от цены по договору. Переоформление титула: 3% при первой покупке недвижимости в Северном Кипре (льгота один раз), иначе 6%. Точные суммы подтверждает юрист покупателя.</p></section>`;
 }
@@ -143,7 +148,7 @@ function extrasHtml(price, pid, tid, opts){
 /* ---------- auth & storage ---------- */
 let ME = store.get('cc-me', null);
 let OFFERS = [];
-const blankOffer = () => ({id:uid('KP'), title:'', items:[], brand:'cc', show:{project:true, real:true, plans:true, extras:true, schedule:true}, note:'', status:'draft', created:today(), updated:today()});
+const blankOffer = () => ({id:uid('KP'), title:'', items:[], brand:'cc', lang:I18.lang, show:{project:true, real:true, plans:true, extras:true, schedule:true}, note:'', status:'draft', created:today(), updated:today()});
 let OFFER = null;
 const okey = () => 'cc-offers-' + (ME ? ME.phone : '');
 function loadMine(){OFFERS = store.get(okey(), []); OFFER = store.get('cc-draft-' + (ME ? ME.phone : ''), null) || blankOffer()}
@@ -233,7 +238,7 @@ function addToOffer(key, plan){
   if (inOffer(key)) return;
   const u = UK[key]; if (!u) return;
   OFFER.items.push({key, price:u.price || 0, plan:plan ? {...plan} : planFor(u)}); OFFER.updated = today(); saveDraft(); navBadge();
-  toast(uname(u) + ' добавлен в КП');
+  toast('Добавлено в КП: ' + uname(u));
 }
 function removeFromOffer(key){OFFER.items = OFFER.items.filter(i => i.key !== key); saveDraft(); navBadge()}
 const offerTotal = o => (o.items || []).reduce((s, i) => s + schedule(i.price, i.plan).total, 0);
@@ -249,13 +254,13 @@ function storeOffer(status){
 }
 
 /* ---------- render: landing ---------- */
-const brandHtml = light => '<a class="brand' + (light ? ' light' : '') + '" href="#/"><img src="img/' + (light ? 'logo-cc-w' : 'logo-cc') + '.png" alt="Cyprus Constructions"><span>Портал <br>агента</span></a>';
+const brandHtml = light => '<a class="brand' + (light ? ' light' : '') + '" href="#/"><img src="img/' + (light ? 'logo-cc-w' : 'logo-cc') + '.png" alt="Cyprus Constructions"><span data-notr>' + esc(I18.tr('Портал агента')).replace(' ', ' <br>') + '</span></a>';
 function landing(){
   const all = UNITS.filter(u => u.st === 'a'), ph = PJ.ph, newP = D.projects.filter(p => !p.resale), ready = D.projects.filter(p => p.resale);
   return `<div class="pub">
   <header class="nav" id="nav"><div class="wrap">${brandHtml(true)}
     <nav class="links"><a href="#projects">Проекты</a><a href="#ready">Готовое жильё</a><a href="#how">Как это работает</a><a href="#contacts">Контакты</a></nav>
-    <div class="nav-r">${ME ? `<a class="btn sm gold" href="#/units">Мой кабинет</a>` : `<button class="btn sm ghost-w" data-act="login">Войти</button><button class="btn sm gold" data-act="reg">Регистрация</button>`}</div>
+    <div class="nav-r">${langSel('dk')}${ME ? `<a class="btn sm gold" href="#/units">Мой кабинет</a>` : `<button class="btn sm ghost-w" data-act="login">Войти</button><button class="btn sm gold" data-act="reg">Регистрация</button>`}</div>
   </div></header>
   <section class="hero">
     <div class="hero-bg" style="background-image:url(${img('al-hero')})"></div>
@@ -349,9 +354,10 @@ function shell(view, body){
   <aside class="side" id="side">${brandHtml(false)}
     <nav>${VIEWS.map(([v, n, i]) => `<a href="#/${v}" class="${view === v ? 'on' : ''}">${ic(i)}<span>${n}</span>${v === 'offer' ? `<em id="kpn"${OFFER.items.length ? '' : ' hidden'}>${OFFER.items.length}</em>` : ''}</a>`).join('')}
     <div class="side-sec">Проекты</div>${D.projects.map(p => {const n = UNITS.filter(u => u.pid === p.id && u.st === 'a').length; return `<a class="pj" href="#/units" data-act="flt" data-p="${p.id}"><i></i><span>${esc(p.short)}</span><small>${n}</small></a>`}).join('')}</nav>
+    ${langHtml('side-l')}
     <div class="side-me"><div class="av">${esc(((ME.fn || '')[0] || '') + ((ME.ln || '')[0] || ''))}</div><div><b>${esc(ME.fn + ' ' + (ME.ln || ''))}</b><span>${esc(ME.agency || '')}</span></div><button data-act="logout" title="Выйти" aria-label="Выйти">${ic('out')}</button></div>
   </aside>
-  <div class="main"><div class="topm"><button class="burger" data-act="menu" aria-label="Меню">${ic('menu')}</button>${brandHtml(false)}<a href="#/offer" class="kpbtn">${ic('calc')}<em>${OFFER.items.length}</em></a></div>${body}</div></div>`;
+  <div class="main"><div class="topm"><button class="burger" data-act="menu" aria-label="Меню">${ic('menu')}</button>${brandHtml(false)}${langSel('top-l')}<a href="#/offer" class="kpbtn">${ic('calc')}<em>${OFFER.items.length}</em></a></div>${body}</div></div>`;
 }
 function navBadge(){const e = $('#kpn'); if (e) {e.textContent = OFFER.items.length; e.hidden = !OFFER.items.length} const m = $('.kpbtn em'); if (m) m.textContent = OFFER.items.length}
 const head = (title, sub, right = '') => `<header class="vh"><div><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div>${right}</header>`;
@@ -540,6 +546,7 @@ function offerView(){
           <label class="bp ${o.brand === 'agent' ? 'on' : ''}"><input type="radio" name="brand" value="agent" ${o.brand === 'agent' ? 'checked' : ''}><div class="bp-ph ag">${ME.logo ? `<img src="${ME.logo}" alt="">` : `<b>${esc(ME.agency || 'Ваше агентство')}</b>`}</div><b>Без логотипа застройщика</b><span>Под брендом вашего агентства: без названия и контактов Cyprus Constructions</span></label>
         </div>
         ${o.brand === 'agent' && !ME.logo ? `<p class="hint">Загрузите логотип агентства в <a href="#/me">профиле</a> — он появится на обложке. Без него на обложке будет название агентства.</p>` : ''}
+        <div class="kplang"><span>Язык КП, PDF и текста для WhatsApp</span><div class="seg" data-notr>${I18.LANGS.map(([k, n]) => `<button type="button" data-act="kplang" data-l="${k}" aria-pressed="${kpLang() === k}">${n}</button>`).join('')}</div></div>
         <label class="fl"><span>Название КП (видите только вы)</span><input data-o="title" value="${esc(o.title)}" placeholder="Например: студии Phuket до £170 000"></label>
         <label class="fl"><span>Комментарий для клиента (необязательно)</span><textarea data-o="note" rows="3" placeholder="Например: курорт со спа и пляжем — удобно сдавать в аренду.">${esc(o.note)}</textarea></label>
         <div class="checks">${[['project', 'Страница о проекте'], ['plans', 'Планировки'], ['schedule', 'Полный график платежей'], ['extras', 'Дополнительные расходы (НДС, сборы)']].map(([k, n]) => `<label><input type="checkbox" data-show="${k}" ${o.show[k] ? 'checked' : ''}> ${n}</label>`).join('')}</div>
@@ -556,7 +563,7 @@ function offerView(){
       <button class="btn line wide" data-act="preview">${ic('eye')} Предпросмотр</button>
       <button class="btn wa wide" data-act="wa">${ic('wa')} Отправить в WhatsApp</button>
       <button class="btn ghost wide" data-act="savekp">Сохранить в «Мои КП»</button>
-      <p class="muted">PDF собирается прямо в браузере: ${o.brand !== 'agent' ? 'с логотипом Cyprus Constructions' : 'под брендом ' + esc(ME.agency || 'агентства')}.</p>
+      <p class="muted">${o.brand !== 'agent' ? 'PDF собирается прямо в браузере: с логотипом Cyprus Constructions.' : `PDF собирается прямо в браузере, под брендом агентства: <b data-notr>${esc(ME.agency || '')}</b>`}</p>
     </section></aside>
   </div>`;
 }
@@ -567,7 +574,7 @@ function kpExtras(o){
   return `<section class="card"><section class="exbox"><div class="ex-h"><div><span class="eyebrow dk">Расходы покупателя сверх цены</span><h3>≈ ${money(all)}</h3><small>по всем объектам КП</small></div>
     <div class="ex-o"><div class="seg sm" data-ex="first"><button aria-pressed="${EXO().first}" data-v="1">Первая недвижимость в ТРСК · 3%</button><button aria-pressed="${!EXO().first}" data-v="0">Не первая · 6%</button></div>
     <label class="fl sm"><span>Юрист за объект, £</span><input type="number" min="0" step="100" data-ex="lawyer" value="${EXO().lawyer}"></label></div></div>
-    <div class="scroll"><table class="ut ex-tab"><thead><tr><th>Объект</th>${first.map(e => `<th class="r">${esc(e.n.replace(/\s*\(.*\)/, ''))}${e.pct ? ' ' + String(e.pct).replace('.', ',') + '%' : ''}</th>`).join('')}<th class="r">Итого</th></tr></thead><tbody>${rows.map(r => `<tr><td><b>${esc(uname(r.u))}</b><small>${money(r.net)}</small></td>${r.ex.map(e => `<td class="r nw">${money(e.amt)}</td>`).join('')}<td class="r nw"><b>${money(r.tot)}</b></td></tr>`).join('')}</tbody></table></div>
+    <div class="scroll"><table class="ut ex-tab"><thead><tr><th>Объект</th>${first.map(e => `<th class="r">${esc(e.n.replace(/\s*\(.*\)/, ''))}${e.pct ? ' ' + PC(e.pct) : ''}</th>`).join('')}<th class="r">Итого</th></tr></thead><tbody>${rows.map(r => `<tr><td><b>${esc(uname(r.u))}</b><small>${money(r.net)}</small></td>${r.ex.map(e => `<td class="r nw">${money(e.amt)}</td>`).join('')}<td class="r nw"><b>${money(r.tot)}</b></td></tr>`).join('')}</tbody></table></div>
     <p class="muted">Ориентировочный расчёт от цены по договору. Переоформление титула: 3% при первой покупке недвижимости в Северном Кипре (льгота один раз), иначе 6%. Точные суммы подтверждает юрист покупателя.</p></section></section>`;
 }
 function kpItem(it, i){
@@ -612,7 +619,7 @@ const TR = {а:'a',б:'b',в:'v',г:'g',д:'d',е:'e',ё:'e',ж:'zh',з:'z',и:'
 const latin = s => String(s).replace(/[а-яё]/gi, c => {const l = TR[c.toLowerCase()] || ''; return c === c.toLowerCase() ? l : l.charAt(0).toUpperCase() + l.slice(1)}).replace(/№\s*/g, 'No ').replace(/[^\w.\- ]+/g, ' ').replace(/\s+/g, ' ').trim();
 const fname = () => ('KP ' + latin(offerName(OFFER)).slice(0, 60) + ' ' + fdate(today())).trim().replace(/ /g, '_') + '.pdf';
 async function buildPdf(){
-  const ctx = {D, PJ, UK, typeOf, kindOf, ulabel, phName, realFor, schedule, money, m2, dmy, extrasFor, specRows, planSummary, everyName, plural, PLANS, img};
+  const ctx = {D, PJ, UK, typeOf, kindOf, ulabel, phName, realFor, schedule, money, m2, dmy, extrasFor, specRows, planSummary, everyName, plural, PLANS, img, tr:s => I18.tr(s, kpLang()), pct:v => I18.pct ? I18.pct(v, kpLang()) : String(v).replace('.', ',') + '%'};
   toast('Собираю PDF…', 20000);
   try {const blob = await window.CCPDF.build(OFFER, ME, ctx); $('#toast').hidden = true; return blob}
   catch (e) {console.error(e); toast('Не удалось собрать PDF: ' + e.message, 5000); return null}
@@ -623,40 +630,42 @@ async function download(blob){
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); return true;
 }
 function waText(){
+  const KL = kpLang(), T = x => I18.tr(x, KL), P = v => I18.pct ? I18.pct(v, KL) : v + '%';
   const cc = OFFER.brand !== 'agent', many = OFFER.items.length > 1, L = [];
-  L.push('*Коммерческое предложение*' + (cc ? '\nCyprus Constructions · Северный Кипр' : ' · Северный Кипр'));
+  L.push('*' + T('Коммерческое предложение') + '*' + (cc ? '\nCyprus Constructions · ' + T('Северный Кипр') : ' · ' + T('Северный Кипр')));
   OFFER.items.forEach((it, i) => {
     const u = UK[it.key]; if (!u) return; const s = schedule(it.price, it.plan), p = PJ[u.pid], t = typeOf(u);
     L.push('');
-    L.push((many ? (i + 1) + '. ' : '🏠 ') + '*' + t.name + ' ' + (/^\d+$/.test(u.id) ? '№ ' + u.id : u.id.replace(/^\d-/, '')) + '*');
-    L.push(p.name + (phName(u) ? ', ' + phName(u).toLowerCase() : '') + ' · ' + p.place);
-    L.push([u.rooms, m2(area(u)), u.ter ? 'терраса ' + m2(u.ter) : '', u.roof ? 'крыша ' + m2(u.roof) : '', u.pool ? 'свой бассейн ' + m2(u.pool) : ''].filter(Boolean).join(' · '));
-    if (u.unf) L.push(it.unf ? 'Без мебели' : 'С мебелью и техникой');
+    L.push((many ? (i + 1) + '. ' : '🏠 ') + '*' + T(t.name) + ' ' + (/^\d+$/.test(u.id) ? T('№ ' + u.id) : u.id.replace(/^\d-/, '')) + '*');
+    L.push(p.name + (phName(u) ? ', ' + (KL === 'de' ? T(phName(u)) : T(phName(u)).toLowerCase()) : '') + ' · ' + T(p.place));
+    L.push([T(u.rooms), T(m2(area(u))), u.ter ? T('терраса') + ' ' + T(m2(u.ter)) : '', u.roof ? T('крыша') + ' ' + T(m2(u.roof)) : '', u.pool ? T('свой бассейн') + ' ' + T(m2(u.pool)) : ''].filter(Boolean).join(' · '));
+    if (u.unf) L.push(T(it.unf ? 'Без мебели' : 'С мебелью и техникой'));
     L.push('');
-    L.push('💷 Цена: *' + money(s.total) + '*' + (s.disc ? ' (скидка ' + money(s.disc) + ')' : ''));
-    if (!s.inst.length) {L.push('💳 Оплата 100%: бронь ' + money(s.dep) + ', остаток ' + money(s.total - s.dep) + ' до ' + dmy(s.rows[s.rows.length - 1].d))}
+    L.push('💷 ' + T('Цена') + ': *' + money(s.total) + '*' + (s.disc ? ' (' + T('скидка') + ' ' + money(s.disc) + ')' : ''));
+    if (!s.inst.length) {L.push('💳 ' + T('Оплата') + ' ' + P(100) + ': ' + T('бронь') + ' ' + money(s.dep) + ', ' + T('остаток') + ' ' + money(s.total - s.dep) + ' ' + T('до') + ' ' + dmy(s.rows[s.rows.length - 1].d))}
     else {
-      L.push('💳 Рассрочка' + (s.markup ? '' : ' 0%') + ':');
-      if (s.dep > 0.5) L.push('• бронь: ' + money(s.dep) + ' — сразу');
+      L.push('💳 ' + T('Рассрочка') + (s.markup ? '' : ' ' + P(0)) + ':');
+      if (s.dep > 0.5) L.push('• ' + T('бронь') + ': ' + money(s.dep) + ' — ' + T('сразу'));
       const dn = s.rows.filter(r => r.k === 'down');
-      if (dn.length > 1) L.push('• первый взнос ' + s.downPct + '%: ' + dn.length + ' × ' + money(dn[0].a) + ' помесячно');
-      else if (dn.length) L.push('• первый взнос: ' + money(s.downTotal - s.dep) + ' — до ' + dmy(dn[0].d) + (s.dep > 0.5 ? ' (вместе с бронью ' + s.downPct + '%)' : ' (' + s.downPct + '%)'));
+      if (dn.length > 1) L.push('• ' + T('первый взнос') + ' ' + P(s.downPct) + ': ' + dn.length + ' × ' + money(dn[0].a) + ' ' + T('помесячно'));
+      else if (dn.length) L.push('• ' + T('первый взнос') + ': ' + money(s.downTotal - s.dep) + ' — ' + T('до') + ' ' + dmy(dn[0].d) + (s.dep > 0.5 ? ' (' + T('вместе с бронью') + ' ' + P(s.downPct) + ')' : ' (' + P(s.downPct) + ')'));
       const pre = s.rows.filter(r => r.k === 'pre' || r.k === 'inst'), post = s.rows.filter(r => r.k === 'post');
-      if (pre.length) L.push('• ' + pre.length + ' ' + plural(pre.length, 'платёж', 'платежа', 'платежей') + ' по ' + money(pre[0].a) + ' ' + everyName(s.every) + (post.length || s.keysD ? ' до ключей' : '') + ', с ' + dmy(pre[0].d).slice(3));
-      if (post.length) L.push('• ' + post.length + ' ' + plural(post.length, 'платёж', 'платежа', 'платежей') + ' по ' + money(post[0].a) + ' ' + everyName(s.every) + ' после ключей');
-      L.push('• последний платёж: ' + dmy(s.end));
+      const pays = n => T(n + ' ' + plural(n, 'платёж', 'платежа', 'платежей'));
+      if (pre.length) L.push('• ' + pays(pre.length) + ' ' + T('по') + ' ' + money(pre[0].a) + ' ' + T(everyName(s.every)) + (post.length || s.keysD ? ' ' + T('до ключей') : '') + ', ' + T('с') + ' ' + dmy(pre[0].d).slice(3));
+      if (post.length) L.push('• ' + pays(post.length) + ' ' + T('по') + ' ' + money(post[0].a) + ' ' + T(everyName(s.every)) + ' ' + T('после ключей'));
+      L.push('• ' + T('последний платёж') + ': ' + dmy(s.end));
     }
     if (OFFER.show.extras) {
       const ex = extrasFor(u.pid, s.net, u.t), et = extrasTotal(ex);
-      L.push(''); L.push('🧾 Расходы покупателя ≈ *' + money(et) + '*:');
-      ex.forEach(e => L.push('• ' + e.n.replace(/\s*\(.*\)/, '') + (e.pct ? ' ' + String(e.pct).replace('.', ',') + '%' : '') + ': ' + money(e.amt)));
-      L.push('Цена + расходы: *' + money(s.net + et) + '*');
+      L.push(''); L.push('🧾 ' + T('Расходы покупателя') + ' ≈ *' + money(et) + '*:');
+      ex.forEach(e => L.push('• ' + T(e.n.replace(/\s*\(.*\)/, '')) + (e.pct ? ' ' + P(e.pct) : '') + ': ' + money(e.amt)));
+      L.push(T('Цена + расходы') + ': *' + money(s.net + et) + '*');
     }
   });
-  if (many) {L.push(''); L.push('Итого по предложению: *' + money(offerTotal(OFFER)) + '*')}
+  if (many) {L.push(''); L.push(T('Итого по предложению') + ': *' + money(offerTotal(OFFER)) + '*')}
   if (OFFER.note) {L.push(''); L.push('💬 ' + OFFER.note)}
-  L.push(''); L.push('📎 Фото, планировки и полный график платежей — в PDF.');
-  L.push(''); L.push('Ваш агент: *' + [ME.fn, ME.ln].filter(Boolean).join(' ') + '*' + (ME.agency ? ', ' + ME.agency : ''));
+  L.push(''); L.push('📎 ' + T('Фото, планировки и полный график платежей — в PDF.'));
+  L.push(''); L.push(T('Ваш агент') + ': *' + [ME.fn, ME.ln].filter(Boolean).join(' ') + '*' + (ME.agency ? ', ' + ME.agency : ''));
   L.push('📞 ' + ME.phone + (ME.email ? '\n✉️ ' + ME.email : ''));
   return L.join('\n');
 }
@@ -683,7 +692,7 @@ async function doWa(){
 }
 async function preview(){
   if (!OFFER.items.length) return;
-  const ctx = {D, PJ, UK, typeOf, kindOf, ulabel, phName, realFor, schedule, money, m2, dmy, extrasFor, specRows, planSummary, everyName, plural, PLANS, img};
+  const ctx = {D, PJ, UK, typeOf, kindOf, ulabel, phName, realFor, schedule, money, m2, dmy, extrasFor, specRows, planSummary, everyName, plural, PLANS, img, tr:s => I18.tr(s, kpLang()), pct:v => I18.pct ? I18.pct(v, kpLang()) : String(v).replace('.', ',') + '%'};
   showDlg('<div class="pv"><div class="pv-h"><b>Предпросмотр КП</b><span>Страницы A4 так, как их увидит клиент</span></div><div class="pv-p" id="pvp"><div class="spin"></div></div></div>', 'wide');
   try {const cs = await window.CCPDF.pages(OFFER, ME, ctx); const box = $('#pvp'); box.innerHTML = ''; cs.forEach(c => {const i = new Image(); i.src = c.toDataURL('image/jpeg', .8); box.appendChild(i)})}
   catch (e) {console.error(e); $('#pvp').textContent = 'Ошибка: ' + e.message}
@@ -713,7 +722,7 @@ async function adminLoad(){
   if (route().v === 'admin') render();
 }
 function adminView(){
-  const top = `<header class="adm-top"><div class="wrap">${brandHtml(true)}<b class="adm-title">Админка</b>${ADM.data ? `<nav>${[['agents', 'Агенты'], ['offers', 'КП'], ['units', 'Объекты'], ['stats', 'Статистика']].map(([k, n]) => `<button aria-pressed="${ADM.tab === k}" data-act="atab" data-k="${k}">${n}</button>`).join('')}</nav><div class="adm-r"><button class="btn sm ghost-w" data-act="aload">Обновить</button><button class="btn sm ghost-w" data-act="aout">Выйти</button></div>` : '<div class="adm-r"><a class="btn sm ghost-w" href="#/">На сайт</a></div>'}</div></header>`;
+  const top = `<header class="adm-top"><div class="wrap">${brandHtml(true)}<b class="adm-title">Админка</b>${ADM.data ? `<nav>${[['agents', 'Агенты'], ['offers', 'КП'], ['units', 'Объекты'], ['stats', 'Статистика']].map(([k, n]) => `<button aria-pressed="${ADM.tab === k}" data-act="atab" data-k="${k}">${n}</button>`).join('')}</nav><div class="adm-r">${langHtml('dk')}<button class="btn sm ghost-w" data-act="aload">Обновить</button><button class="btn sm ghost-w" data-act="aout">Выйти</button></div>` : `<div class="adm-r">${langHtml('dk')}<a class="btn sm ghost-w" href="#/">На сайт</a></div>`}</div></header>`;
   if (!D.api) return top + `<main class="wrap adm"><section class="card adm-login"><h3>Админка готовится</h3><p>Админка откроется, как только будет подключена база агентов.</p></section></main>`;
   if (!ADM.data) return top + `<main class="wrap adm"><form class="card adm-login" id="admf"><div class="eyebrow dk">Cyprus Constructions · портал агента</div><h3>Вход администратора</h3><label class="fl"><span>Пароль менеджера</span><span class="pw"><input name="key" type="password" autocomplete="current-password" value="${esc(ADM.key)}" required><button type="button" class="eyeb" data-act="eyepass" aria-label="Показать пароль">${ic('eye')}</button></span></label><div class="err">${esc(ADM.err)}</div><button class="btn gold wide"${ADM.busy ? ' disabled' : ''}>${ADM.busy ? 'Проверяю…' : 'Войти'}</button></form></main>`;
   const d = ADM.data, ag = d.agents || [], of = d.offers || [], wk = Date.now() - 7 * 864e5;
@@ -764,7 +773,7 @@ async function adminAct(a, t){
   if (a === 'aout') {ADM = {...ADM, key:'', data:null}; sessionStorage.removeItem('cc-admin'); render(); return}
   if (a === 'acsv') {try {await navigator.clipboard.writeText(agentsCsv()); toast('Таблица скопирована — вставьте в Excel или Google Таблицу')} catch (e) {toast('Не удалось скопировать')} return}
   const ag = ((ADM.data && ADM.data.agents) || []).find(x => x.id === t.dataset.id);
-  if (a === 'areset' && ag) {showDlg(`<form class="wad" id="resetf" data-id="${esc(ag.id)}"><h3>Новый пароль</h3><p>Для ${esc(ag.fn + ' ' + ag.ln)}, ${esc(ag.phone)}. Сообщите агенту новый пароль — он сможет поменять данные в профиле.</p><label class="fl"><span>Новый пароль (минимум 6 символов)</span><input name="np" minlength="6" required value="${Math.random().toString(36).slice(2, 10)}"></label><div class="err" id="reseterr"></div><div class="wad-a"><button class="btn gold">Сохранить пароль</button></div></form>`); return}
+  if (a === 'areset' && ag) {showDlg(`<form class="wad" id="resetf" data-id="${esc(ag.id)}"><h3>Новый пароль</h3><p><b data-notr>${esc(ag.fn + ' ' + ag.ln)}, ${esc(ag.phone)}</b><br>Сообщите агенту новый пароль — он сможет поменять данные в профиле.</p><label class="fl"><span>Новый пароль (минимум 6 символов)</span><input name="np" minlength="6" required value="${Math.random().toString(36).slice(2, 10)}"></label><div class="err" id="reseterr"></div><div class="wad-a"><button class="btn gold">Сохранить пароль</button></div></form>`); return}
   if (a === 'ablock' && ag) {const r = await api('block', {admin:ADM.key, id:ag.id, blocked:t.dataset.b === '1'}); toast(r && r.ok ? (t.dataset.b === '1' ? 'Агент заблокирован' : 'Агент разблокирован') : errText(r)); adminLoad(); return}
   if (a === 'adel' && ag) {if (!t.classList.contains('sure')) {t.classList.add('sure'); toast('Нажмите ещё раз, чтобы удалить агента ' + ag.fn); setTimeout(() => t.classList.remove('sure'), 3000); return} const r = await api('deleteAgent', {admin:ADM.key, id:ag.id}); toast(r && r.ok ? 'Агент удалён' : errText(r)); adminLoad(); return}
 }
@@ -810,6 +819,8 @@ document.addEventListener('click', async e => {
   if (t.closest('[data-f]') && !t.dataset.act) {const f = t.closest('[data-f]').dataset.f; F[f] = t.dataset.v; if (f === 'p') {F.ph = 'all'; F.t = 'all'} SHOWN = 48; store.set('cc-filter', F); rerenderUnits(); return}
   const a = t.dataset.act;
   if (/^a(tab|proj|load|out|csv|reset|block|del|st)$/.test(a) || a === 'ocsv') return adminAct(a, t);
+  if (a === 'lang') return setLang(t.dataset.l);
+  if (a === 'kplang') {OFFER.lang = t.dataset.l; saveDraft(); const y = window.scrollY; render(); window.scrollTo(0, y); return}
   if (a === 'login') {location.hash = '#/login'; return}
   if (a === 'reg') {location.hash = '#/register'; return}
   if (a === 'dclose') {dlgClose(); if (/^#\/(login|register)/.test(location.hash)) location.hash = '#/'; return}
@@ -837,6 +848,7 @@ document.addEventListener('click', async e => {
   if (a === 'flt') {F = {...F, p:t.dataset.p, ph:t.dataset.ph || 'all', t:t.dataset.t || 'all', r:'all', st:'a', max:0, q:''}; SHOWN = 48; store.set('cc-filter', F); if (location.hash === '#/units') {render(); window.scrollTo(0, 0)} return}
   if (a === 'rmlogo') {saveProfile({logo:''}); render(); return}
 });
+function setLang(L){if (L === I18.lang) return; const y = window.scrollY, reopen = dlg.open && /^#\/(login|register)/.test(location.hash); I18.set(L); if (!OFFER.items.length) {OFFER.lang = L; saveDraft()} if (dlg.open && !reopen) dlgClose(); render(); I18.watch(); window.scrollTo(0, y)}
 function rerenderUnits(){const v = $('.v-units'); if (!v) return; v.innerHTML = unitsView(); const s = $('[data-f="q"]'); if (s && document.activeElement !== s && F.q) {}}
 document.addEventListener('input', e => {
   if (e.target.dataset.c) return calcInput(e);
@@ -848,6 +860,7 @@ document.addEventListener('input', e => {
 document.addEventListener('change', e => {
   const el = e.target;
   if (el.dataset.c) return calcInput(e);
+  if (el.hasAttribute('data-lang')) return setLang(el.value);
   if (el.tagName === 'SELECT' && el.dataset.f) {F[el.dataset.f] = el.dataset.f === 'max' ? +el.value : el.value; SHOWN = 48; store.set('cc-filter', F); rerenderUnits(); return}
   if (el.dataset.adm === 'ph' || el.dataset.adm === 'st') {ADM[el.dataset.adm] = el.value; render(); return}
   if (el.dataset.akey) {const k = el.dataset.akey, v = el.value; el.disabled = true; api('setStatus', {admin:ADM.key, key:k, status:v}).then(r => {if (r && r.ok) {applyStatus(r.units); toast(uname(UK[k]) + ': ' + ST[v])} else toast(errText(r)); render()}); return}
@@ -874,6 +887,7 @@ document.addEventListener('keydown', e => {if (dlg.open && dlg._lb && dlg.classL
 applyStatus(STATUS);
 if (ME) loadMine(); else OFFER = blankOffer();
 render();
+I18.watch();
 syncServer();
 window.CCAPP = {schedule, defPlan, UNITS, UK};
 })();

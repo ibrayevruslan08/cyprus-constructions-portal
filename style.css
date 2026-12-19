@@ -630,3 +630,21 @@ a.k:hover{border-color:var(--lime)}
 .kpex{display:flex;justify-content:space-between;padding:8px 0;color:var(--goldd);font-weight:600}
 .kptot.all b{color:var(--goldd)}
 @media (max-width:640px){.ex-o{align-items:stretch;width:100%}.ex-o .fl{width:100%}.ex-r{grid-template-columns:1fr auto}.ex-r strong{grid-column:2}.ex-r em{grid-column:2;grid-row:1}.ex-h h3{font-size:28px}}
+/* languages */
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.lng{display:flex;gap:2px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:999px;padding:3px}
+.lng button{border:0;background:none;color:rgba(255,255,255,.65);font:600 11.5px/1 var(--sans,Inter),sans-serif;letter-spacing:.06em;padding:6px 8px;border-radius:999px;cursor:pointer}
+.lng button:hover{color:#fff}
+.lng button[aria-pressed=true]{background:var(--lime,#8CC63F);color:#1C1F21}
+.lng.side-l{margin:12px 6px 12px;justify-content:space-between}
+.lsel{position:relative;display:inline-flex;align-items:center}
+.lsel select{appearance:none;-webkit-appearance:none;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23fff' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 10px center;color:#fff;border-radius:999px;padding:7px 28px 7px 12px;font:600 12.5px/1.2 Inter,sans-serif;letter-spacing:.05em;cursor:pointer}
+.lsel select option{color:#2A2C2E}
+.nav.solid .lsel select,.topm .lsel select{border-color:#DADDD6;background-color:#fff;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%232A2C2E' stroke-width='1.6'/%3E%3C/svg%3E");color:var(--navy)}
+.topm .lsel{margin-left:auto}
+.topm .lsel+.kpbtn{margin-left:0}
+.adm-r .lng{margin-right:6px}
+.kplang{margin:16px 0 6px}
+.kplang>span{display:block;font-size:12.5px;color:var(--mut);margin-bottom:8px;font-weight:500}
+.kp-l,.kp-r{min-width:0}
+@media (max-width:640px){.kplang .seg{flex-wrap:wrap;overflow:visible;margin:0;padding:0}}

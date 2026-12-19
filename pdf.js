@@ -6,30 +6,31 @@ const C = {navy:'#2A2C2E', deep:'#1C1F21', gold:'#6FA82A', goldd:'#4E8419', gold
   dep:'#D9EDBF', down:'#8CC63F', pre:'#4E8419', post:'#9AA09A'};
 const SERIF = 'Oswald, "Arial Narrow", Arial, sans-serif', SANS = 'Inter, "Segoe UI", Arial, sans-serif';
 const IMG = {};
+let LT = s => s; /* KP language: set per document from X.tr */
 const load = src => !src ? Promise.resolve(null) : IMG[src] || (IMG[src] = new Promise(res => {const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src}));
 let fontsReady = null;
 const fonts = () => fontsReady || (fontsReady = (async () => {
   if (!document.fonts || !document.fonts.load) return;
-  const probe = 'Аа Яя Жж £0';
+  const probe = 'Аа Яя Жж £0 ĞğŞşİı ąęłżńść ÄäÖöÜüß';
   try {await Promise.race([Promise.all(['600 40px Oswald', '500 40px Oswald', '400 40px Oswald', '300 20px Inter', '400 20px Inter', '500 20px Inter', '600 20px Inter', '700 20px Inter'].map(f => document.fonts.load(f, probe))), new Promise(r => setTimeout(r, 4000))])} catch (e) {}
 })());
 const font = (ctx, w, s, fam, it) => ctx.font = (it ? 'italic ' : '') + w + ' ' + s + 'px ' + fam;
 function text(ctx, s, x, y, o = {}){
   const fam = o.f || SANS; font(ctx, o.w || (fam === SERIF ? 600 : 400), o.s || 22, fam, o.i); ctx.fillStyle = o.c || C.ink; ctx.textAlign = o.a || 'left'; ctx.textBaseline = 'alphabetic';
-  s = String(s ?? ''); if (o.ls) {try {ctx.letterSpacing = o.ls + 'px'} catch (e) {}}
+  s = String(s ?? ''); if (!o.raw) s = LT(s); if (o.ls) {try {ctx.letterSpacing = o.ls + 'px'} catch (e) {}}
   if (o.max) while (ctx.measureText(s).width > o.max && s.length > 2) s = s.slice(0, -2).trimEnd() + '…';
   ctx.fillText(s, x, y); const w = ctx.measureText(s).width; try {ctx.letterSpacing = '0px'} catch (e) {} return w;
 }
 function lines(ctx, s, maxW, o = {}){
   const fam = o.f || SANS; font(ctx, o.w || (fam === SERIF ? 600 : 400), o.s || 22, fam, o.i);
   const out = []; let line = '';
-  for (const w of String(s || '').split(/\s+/).filter(Boolean)) {const t = line ? line + ' ' + w : w; if (ctx.measureText(t).width > maxW && line) {out.push(line); line = w} else line = t}
+  for (const w of LT(String(s || '')).split(/\s+/).filter(Boolean)) {const t = line ? line + ' ' + w : w; if (ctx.measureText(t).width > maxW && line) {out.push(line); line = w} else line = t}
   if (line) out.push(line); return out;
 }
 function wrap(ctx, s, x, y, maxW, lh, o = {}){
   let L = lines(ctx, s, maxW, o);
   if (o.lines && L.length > o.lines) {L = L.slice(0, o.lines); L[L.length - 1] = L[L.length - 1].replace(/[,.;:]?$/, '…')}
-  L.forEach((l, i) => text(ctx, l, x, y + i * lh, o)); return L.length * lh;
+  L.forEach((l, i) => text(ctx, l, x, y + i * lh, {...o, raw:1})); return L.length * lh;
 }
 function cover(ctx, im, x, y, w, h, fy = .5){
   if (!im) {ctx.fillStyle = C.cream; ctx.fillRect(x, y, w, h); return}
@@ -50,6 +51,7 @@ const scrub = s => String(s || '').replace(/Cyprus Constructions?/gi, 'заст�
 
 async function pages(O, ME, X){
   await fonts();
+  LT = X.tr || (s => s);
   const ig = O.brand !== 'agent', S = O.show || {};
   const items = (O.items || []).filter(i => X.UK[i.key]);
   if (!items.length) throw new Error('В КП нет юнитов');
@@ -202,10 +204,10 @@ async function pages(O, ME, X){
       const rows = X.specRows(u).filter(r => !['Проект', 'Тип', 'Статус'].includes(r[0])).map(r => [r[0], T(r[1])]);
       const lw = 540; let ly = y;
       text(ctx, 'ХАРАКТЕРИСТИКИ', M, ly, {s:14, w:600, c:C.goldd, ls:3}); ly += 22;
-      for (const [k, v] of rows) {if (ly > HH - 150) break; const L = lines(ctx, v, lw - 230, {s:18}).slice(0, 2); ctx.fillStyle = C.line; ctx.fillRect(M, ly + 10 + L.length * 26 + 4, lw, 1); text(ctx, k, M, ly + 34, {s:17, c:C.mut}); L.forEach((l, i) => text(ctx, l, M + 230, ly + 34 + i * 26, {s:18, w:500, c:C.ink})); ly += 18 + L.length * 26}
+      for (const [k, v] of rows) {if (ly > HH - 150) break; const L = lines(ctx, v, lw - 230, {s:18}).slice(0, 2); ctx.fillStyle = C.line; ctx.fillRect(M, ly + 10 + L.length * 26 + 4, lw, 1); text(ctx, k, M, ly + 34, {s:17, c:C.mut}); L.forEach((l, i) => text(ctx, l, M + 230, ly + 34 + i * 26, {s:18, w:500, c:C.ink, raw:1})); ly += 18 + L.length * 26}
       const rx = M + lw + 50, rw = W - M - rx; let ry = y;
       text(ctx, 'ОСОБЕННОСТИ', rx, ry, {s:14, w:600, c:C.goldd, ls:3}); ry += 50;
-      for (const f of t.feat) {const L = lines(ctx, T(f), rw - 40, {s:18}); if (ry + L.length * 26 > HH - (u.rent || (O.note && it === items[0]) ? 260 : 130)) break; check(ctx, rx, ry - 8); L.forEach((l, i) => text(ctx, l, rx + 36, ry + i * 26, {s:18, c:C.ink})); ry += L.length * 26 + 14}
+      for (const f of t.feat) {const L = lines(ctx, T(f), rw - 40, {s:18}); if (ry + L.length * 26 > HH - (u.rent || (O.note && it === items[0]) ? 260 : 130)) break; check(ctx, rx, ry - 8); L.forEach((l, i) => text(ctx, l, rx + 36, ry + i * 26, {s:18, c:C.ink, raw:1})); ry += L.length * 26 + 14}
       if (u.rent && u.price) {ry += 6; box(ctx, rx, ry - 4, rw, 74, 12, '#EEF5EF'); wrap(ctx, 'Ожидаемая аренда ≈ ' + u.rent + '% в год — около ' + X.money(u.price * u.rent / 100) + ' (оценка застройщика)', rx + 20, ry + 28, rw - 40, 25, {s:17, w:500, c:C.green, lines:2}); ry += 90}
       if (O.note && it === items[0] && ry < HH - 200) {box(ctx, rx, ry, rw, HH - 130 - ry, 12, C.cream); text(ctx, 'КОММЕНТАРИЙ АГЕНТА', rx + 20, ry + 34, {s:13, w:600, c:C.goldd, ls:2}); wrap(ctx, O.note, rx + 20, ry + 66, rw - 40, 26, {s:18, i:1, c:C.ink, lines:Math.max(1, Math.floor((HH - 170 - ry - 66) / 26))})}
     }
@@ -292,7 +294,7 @@ async function pages(O, ME, X){
         ctx.fillStyle = C.line; ctx.fillRect(M + 14, ey - 34, W - 2 * M - 28, 1);
         text(ctx, e.n, M + 14, ey, {s:21, w:600, c:C.ink, max:560});
         text(ctx, e.when, M + 14, ey + 24, {s:15, c:C.mut, max:600});
-        text(ctx, e.pct ? String(e.pct).replace('.', ',') + '%' : 'от ' + X.money(2000), W - M - 260, ey + 8, {a:'right', s:19, w:600, c:C.goldd});
+        text(ctx, e.pct ? (X.pct ? X.pct(e.pct) : String(e.pct).replace('.', ',') + '%') : 'от ' + X.money(2000), W - M - 260, ey + 8, {a:'right', s:19, w:600, c:C.goldd});
         text(ctx, X.money(e.amt), W - M - 14, ey + 8, {a:'right', s:24, w:700, c:C.navy});
         ey += 66;
       });
@@ -347,7 +349,7 @@ async function pages(O, ME, X){
       const tours = [...new Set(items.map(i => X.PJ[X.UK[i.key].pid]))].filter(p => p.tour);
       if (tours.length) {let tx = M; tours.forEach(p => {const w = text(ctx, '3D-тур ' + p.name + ' →', tx, py + 92, {s:18, w:600, c:C.goldl}); link(tx, py + 66, w, 34, p.tour); tx += w + 40})}
     }
-    wrap(ctx, 'Предложение носит информационный характер и не является офертой. Цены и наличие — по прайс-листу ' + (ig ? 'Cyprus Constructions' : 'застройщика') + ' на ' + p0.priceDate + ', подтверждаются на дату сделки. Изображения — визуализации, кроме отмеченных как реальные фото.', M, HH - 110, W - 2 * M, 24, {s:15, c:'rgba(255,255,255,.5)', lines:3});
+    wrap(ctx, LT('Предложение носит информационный характер и не является офертой. Цены и наличие — по прайс-листу ' + (ig ? 'Cyprus Constructions' : 'застройщика') + ' на %D%, подтверждаются на дату сделки. Изображения — визуализации, кроме отмеченных как реальные фото.').replace('%D%', LT(p0.priceDate)), M, HH - 110, W - 2 * M, 24, {s:15, c:'rgba(255,255,255,.5)', lines:3});
   }
 
   /* footers */

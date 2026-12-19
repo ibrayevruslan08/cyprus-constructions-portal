@@ -5,7 +5,7 @@ const ADMIN = (fs.readFileSync(path.join(__dirname, '..', 'backend', 'Code.gs'),
 const data = fs.readFileSync(path.join(__dirname, '..', 'data.js'), 'utf8').replace(/api: *'[^']*'/, "api: '" + API + "'");
 (async () => {
   const b = await chromium.launch(); const errs = [];
-  const mk = async (w = 1440) => {const c = await b.newContext({viewport:{width:w, height:900}, acceptDownloads:true}); await c.route('**/data.js*', r => r.fulfill({body:data, contentType:'application/javascript'}));
+  const mk = async (w = 1440) => {const c = await b.newContext({viewport:{width:w, height:900}, acceptDownloads:true, locale:"ru-RU"}); await c.route('**/data.js*', r => r.fulfill({body:data, contentType:'application/javascript'}));
     await c.addInitScript(() => {navigator.canShare = d => !!(d && d.files); navigator.share = async d => {window.__shared = {name:d.files[0].name, text:d.text}}});
     const p = await c.newPage(); p.on('pageerror', e => errs.push('PE ' + e.message)); p.on('console', m => {if (m.type() === 'error') errs.push('CE ' + m.text())}); return p};
   let fails = 0; const ok = (c, m) => {if (!c) fails++; console.log((c ? 'OK  ' : 'FAIL') + ' ' + m)};
