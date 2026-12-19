@@ -62,7 +62,7 @@ const ST = {a:'Свободен', r:'Резерв', s:'Продан', n:'Ско�
 const CAT = [['all', 'Все'], ['Студия', 'Студии'], ['1+1', '1+1'], ['2+1', '2+1'], ['3+1', '3+1'], ['big', '4+ спальни']];
 const catOk = (u, r) => r === 'all' || (r === 'big' ? parseInt(u.rooms) >= 4 : u.rooms === r);
 const avail = p => p.units.filter(u => u.st === 'a');
-const fromPrice = us => us.length ? 'от ' + money(minPrice(us)) : 'Распродан';
+const fromPrice = us => us.length ? (minPrice(us) ? 'от ' + money(minPrice(us)) : 'цена по запросу') : 'Распродан';
 const plansOf = pid => ((PJ[pid] && PJ[pid].plans) || D.plans.map(x => x.id)).map(id => PLANS[id]).filter(Boolean);
 const minPrice = us => {const p = us.map(u => u.price).filter(Boolean); return p.length ? Math.min(...p) : 0};
 
@@ -351,8 +351,8 @@ function unitCard(u){
       <div class="uc-t"><a href="#/u/${u.pid}/${encodeURIComponent(u.id)}"><b>${esc(t.name)}</b> <span>${esc(sid(u))}</span></a><em>${esc(u.rooms)}</em></div>
       <div class="uc-k">${esc(u.floor || kindOf(u))}</div>
       <div class="uc-s">${[m2(area(u)), u.ter ? 'терраса ' + m2(u.ter) : '', u.roof ? 'крыша ' + m2(u.roof) : '', u.pool ? 'бассейн ' + m2(u.pool) : ''].filter(Boolean).map(esc).join(' · ')}</div>
-      <div class="uc-f"><div class="pr">${u.price ? money(u.price) : '—'}${u.unf ? `<small>без мебели ${money(u.unf)}</small>` : ''}</div>
-      ${u.st === 'a' ? `<button class="btn sm ${on ? 'on' : 'line'}" data-act="add" data-key="${u.key}">${on ? ic('check') + 'В КП' : ic('plus') + 'В КП'}</button>` : ''}</div>
+      <div class="uc-f"><div class="pr">${u.price ? money(u.price) : 'Цена по запросу'}${u.unf ? `<small>без мебели ${money(u.unf)}</small>` : ''}</div>
+      ${u.st === 'a' && u.price ? `<button class="btn sm ${on ? 'on' : 'line'}" data-act="add" data-key="${u.key}">${on ? ic('check') + 'В КП' : ic('plus') + 'В КП'}</button>` : ''}</div>
     </div></article>`;
 }
 function filtered(){
@@ -386,7 +386,7 @@ function unitsView(){
 }
 function unitRow(u){
   const t = typeOf(u), p = PJ[u.pid], on = inOffer(u.key), h = '#/u/' + u.pid + '/' + encodeURIComponent(u.id);
-  return `<tr class="st-${u.st}"><td><a href="${h}"><b>${esc(sid(u))}</b></a><small>${esc(p.short)}${u.ph ? ' · фаза ' + u.ph : ''}</small></td><td>${esc(t.name)}<small>${esc(u.floor || kindOf(u))}</small></td><td>${esc(u.rooms)}</td><td class="nw">${esc(m2(area(u)))}<small>${[u.ter ? 'терр. ' + m2(u.ter) : '', u.roof ? 'крыша ' + m2(u.roof) : '', u.pool ? 'бассейн ' + m2(u.pool) : ''].filter(Boolean).map(esc).join(' · ')}</small></td><td class="r nw">${u.price ? money(u.price) : '—'}${u.unf ? `<small>без мебели ${money(u.unf)}</small>` : ''}</td><td class="nw">${u.st === 'a' ? `<button class="addb ${on ? 'on' : ''}" data-act="add" data-key="${u.key}">${on ? '✓ В КП' : '+ КП'}</button>` : `<span class="stb st-${u.st}">${ST[u.st]}</span>`}</td></tr>`;
+  return `<tr class="st-${u.st}"><td><a href="${h}"><b>${esc(sid(u))}</b></a><small>${esc(p.short)}${u.ph ? ' · фаза ' + u.ph : ''}</small></td><td>${esc(t.name)}<small>${esc(u.floor || kindOf(u))}</small></td><td>${esc(u.rooms)}</td><td class="nw">${esc(m2(area(u)))}<small>${[u.ter ? 'терр. ' + m2(u.ter) : '', u.roof ? 'крыша ' + m2(u.roof) : '', u.pool ? 'бассейн ' + m2(u.pool) : ''].filter(Boolean).map(esc).join(' · ')}</small></td><td class="r nw">${u.price ? money(u.price) : 'Цена по запросу'}${u.unf ? `<small>без мебели ${money(u.unf)}</small>` : ''}</td><td class="nw">${u.st === 'a' && u.price ? `<button class="addb ${on ? 'on' : ''}" data-act="add" data-key="${u.key}">${on ? '✓ В КП' : '+ КП'}</button>` : `<span class="stb st-${u.st}">${ST[u.st]}</span>`}</td></tr>`;
 }
 function gridHtml(us){
   if (F.view === 'table') return (us.length ? `<div class="scroll"><table class="ulist"><thead><tr><th>Юнит</th><th>Тип</th><th>Комнаты</th><th>Площадь</th><th class="r">Цена</th><th></th></tr></thead><tbody>${us.slice(0, SHOWN).map(unitRow).join('')}</tbody></table></div>` : '<div class="empty">Ничего не найдено. Измените фильтры.</div>') + (us.length > SHOWN ? `<div class="more"><button class="btn line" data-act="more">Показать ещё ${Math.min(48, us.length - SHOWN)} из ${us.length - SHOWN}</button></div>` : '');
@@ -398,7 +398,7 @@ function specRows(u){
   const t = typeOf(u), p = PJ[u.pid];
   return [
     ['Проект', p.name + ' · ' + p.place], ['Фаза', phName(u)], ['Тип', t.name + ' — ' + t.cat], ['Номер', u.id.replace(/^\d-/, '')], ['Блок', u.blk],
-    ['Комнат', u.rooms], ['Расположение', u.floor], ['Площадь (gross)', m2(area(u))], ['Терраса', m2(u.ter)], ['Терраса на крыше', m2(u.roof)],
+    ['Комнат', u.rooms], ['Расположение', u.floor], ['Площадь (gross)', m2(area(u))], ['Площадь (net)', u.gross && u.net ? m2(u.net) : ''], ['Терраса', m2(u.ter)], ['Терраса на крыше', m2(u.roof)],
     ['Сад', m2(u.garden)], ['Свой бассейн', m2(u.pool)], ['Общий бассейн рядом', m2(u.cpool)], ['Общая полезная площадь', m2(usable(u))],
     ['Комплектация', u.note || (u.unf ? 'С мебелью и техникой (есть цена без мебели)' : '')], ['Цена без мебели', u.unf ? money(u.unf) : ''],
     ['Статус', ST[u.st]], ['Сдача', p.status], ['Прайс-лист', fdate(u.upd)]
@@ -415,7 +415,7 @@ function unitView(pid, id){
   if (!CALC || CALC.key !== u.key) {const it = OFFER.items.find(i => i.key === u.key); CALC = {key:u.key, price:it ? it.price : u.price, unf:it ? !!it.unf : false, plan:it ? {...it.plan} : planFor(u)}}
   return `<div class="crumbs"><a href="#/units">${ic('back')} Подбор</a> / <a href="#/p/${p.id}">${esc(p.name)}</a> / ${esc(ulabel(u))}</div>
   <div class="uhead"><div><div class="eyebrow dk">${esc(p.name)} · ${esc(p.place)}</div><h1>${esc(t.name)} <span>${esc(ulabel(u))}</span></h1><p>${esc([u.rooms, m2(area(u)), u.floor, u.pool ? 'свой бассейн ' + m2(u.pool) : '', u.roof ? 'крыша ' + m2(u.roof) : ''].filter(Boolean).join(' · '))}</p></div>
-  <div class="uh-r"><div class="pr">${u.price ? money(u.price) : '—'}</div>${u.unf ? `<small class="unf">без мебели ${money(u.unf)}</small>` : ''}<span class="stb st-${u.st}">${ST[u.st]}</span></div></div>
+  <div class="uh-r"><div class="pr">${u.price ? money(u.price) : 'Цена по запросу'}</div>${u.unf ? `<small class="unf">без мебели ${money(u.unf)}</small>` : ''}<span class="stb st-${u.st}">${ST[u.st]}</span></div></div>
   ${gallery(ext, 'g5')}
   <div class="ucols">
     <div class="ucol-l">
@@ -453,7 +453,7 @@ function calcHtml(u){
     ${bar(s)}
   </div>
   <details class="sched"><summary>График платежей · ${s.rows.length} ${plural(s.rows.length, 'строка', 'строки', 'строк')}</summary>${schedTable(s)}</details>
-  <div class="calc-a">${u.st === 'a' ? `<button class="btn gold wide" data-act="addcalc" data-key="${u.key}">${on ? ic('check') + 'Обновить в КП' : ic('plus') + 'Добавить в КП с этим планом'}</button>` : '<div class="muted">Юнит не в продаже</div>'}
+  <div class="calc-a">${u.st === 'a' && u.price ? `<button class="btn gold wide" data-act="addcalc" data-key="${u.key}">${on ? ic('check') + 'Обновить в КП' : ic('plus') + 'Добавить в КП с этим планом'}</button>` : (u.st === 'a' ? '<div class="muted">Актуальную цену уточните у менеджера застройщика: прайс-лист проекта обновляется.</div>' : '<div class="muted">Юнит не в продаже</div>')}
   ${on ? `<a class="btn line wide" href="#/offer">Открыть конструктор КП ${ic('arrow')}</a>` : ''}</div>`;
 }
 function bar(s){
@@ -502,7 +502,7 @@ function projectView(pid){
   <section class="card"><h3>Почему клиенту стоит купить</h3><ul class="inv">${p.inv.map(([t, x]) => `<li><b>${esc(t)}</b><span>${esc(x)}</span></li>`).join('')}</ul></section></div>
   <section class="card"><div class="ch"><h3>Свободные юниты · ${a.length}</h3><a href="#/units" data-act="flt" data-p="${p.id}">Открыть в подборе ${ic('arrow')}</a></div>
   ${byType.map(({t, us}) => {const live = us.filter(u => u.st !== 's'); return `<div class="tblock"><div class="tb-h"><img src="${img(t.ext[0], 1)}" alt=""><div><b>${esc(t.name)}</b><span>${esc(t.cat)} · ${esc(t.blocks)} · свободно ${us.filter(u => u.st === 'a').length} из ${us.length}</span><p>${esc(t.desc)}</p></div></div>
-  <div class="scroll"><table class="ut"><thead><tr><th>№</th>${p.phases ? '<th>Фаза</th>' : ''}<th>Комнат</th><th>Расположение</th><th>Площадь</th><th>Терраса / крыша / бассейн</th><th>Цена</th><th></th></tr></thead><tbody>${live.slice(0, 40).map(u => `<tr class="st-${u.st}"><td><a href="#/u/${p.id}/${encodeURIComponent(u.id)}">${esc(sid(u))}</a></td>${p.phases ? `<td>${esc(phName(u))}</td>` : ''}<td>${esc(u.rooms)}</td><td>${esc(u.floor)}</td><td class="nw">${esc(m2(area(u)))}</td><td>${esc([u.ter ? 'тер. ' + m2(u.ter) : '', u.roof ? 'крыша ' + m2(u.roof) : '', u.pool ? 'бассейн ' + m2(u.pool) : ''].filter(Boolean).join(' · ') || '—')}</td><td class="pr nw">${u.st === 'a' ? money(u.price) : ST[u.st]}</td><td>${u.st === 'a' ? `<button class="mini ${inOffer(u.key) ? 'on' : ''}" data-act="add" data-key="${u.key}" title="В КП" aria-label="В КП">${ic(inOffer(u.key) ? 'check' : 'plus')}</button>` : ''}</td></tr>`).join('')}</tbody></table></div>${live.length > 40 ? `<p class="muted">Показаны 40 из ${live.length}. <a href="#/units" data-act="flt" data-p="${p.id}" data-t="${t.id}">Все в подборе</a></p>` : ''}</div>`}).join('')}
+  <div class="scroll"><table class="ut"><thead><tr><th>№</th>${p.phases ? '<th>Фаза</th>' : ''}<th>Комнат</th><th>Расположение</th><th>Площадь</th><th>Терраса / крыша / бассейн</th><th>Цена</th><th></th></tr></thead><tbody>${live.slice(0, 40).map(u => `<tr class="st-${u.st}"><td><a href="#/u/${p.id}/${encodeURIComponent(u.id)}">${esc(sid(u))}</a></td>${p.phases ? `<td>${esc(phName(u))}</td>` : ''}<td>${esc(u.rooms)}</td><td>${esc(u.floor)}</td><td class="nw">${esc(m2(area(u)))}</td><td>${esc([u.ter ? 'тер. ' + m2(u.ter) : '', u.roof ? 'крыша ' + m2(u.roof) : '', u.pool ? 'бассейн ' + m2(u.pool) : ''].filter(Boolean).join(' · ') || '—')}</td><td class="pr nw">${u.st === 'a' ? (u.price ? money(u.price) : 'по запросу') : ST[u.st]}</td><td>${u.st === 'a' && u.price ? `<button class="mini ${inOffer(u.key) ? 'on' : ''}" data-act="add" data-key="${u.key}" title="В КП" aria-label="В КП">${ic(inOffer(u.key) ? 'check' : 'plus')}</button>` : ''}</td></tr>`).join('')}</tbody></table></div>${live.length > 40 ? `<p class="muted">Показаны 40 из ${live.length}. <a href="#/units" data-act="flt" data-p="${p.id}" data-t="${t.id}">Все в подборе</a></p>` : ''}</div>`}).join('')}
   ${a.length ? '' : '<p>Свободных юнитов сейчас нет.</p>'}<p class="muted">Прайс-лист застройщика: ${esc(p.priceDate)}. Продано: ${p.units.filter(u => u.st === 's').length} из ${p.units.length}.</p></section>
   ${p.amen && p.amen.length ? `<section class="card"><h3>Инфраструктура комплекса</h3><ul class="amen">${p.amen.map(x => `<li>${ic('check')}${esc(x)}</li>`).join('')}</ul></section>` : ''}
   ${p.masterplan ? `<section class="card"><h3>Генплан и карта наличия</h3><button class="mp" data-act="lb" data-list="${esc([p.masterplan, p.masterplan2].filter(Boolean).join(','))}" data-i="0"><img src="${img(p.masterplan)}" alt="Генплан ${esc(p.name)}"></button><p class="muted">${esc(p.mapNote || '')}</p></section>` : ''}
@@ -708,7 +708,7 @@ function adminView(){
     const changed = UNITS.filter(u => STATUS[u.key] && STATUS[u.key] !== u.st0).length;
     body = `<div class="adm-bar"><div class="seg">${D.projects.map(x => `<button aria-pressed="${ADM.p === x.id}" data-act="aproj" data-p="${x.id}">${esc(x.short)}</button>`).join('')}</div></div>
     <div class="adm-bar">${p.phases ? `<label class="sel"><span>Фаза</span><select data-adm="ph"><option value="all">все</option>${Object.entries(p.phases).map(([k, n]) => `<option value="${k}"${ADM.ph === k ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>` : ''}<label class="sel"><span>Статус</span><select data-adm="st">${[['all', 'Все'], ['a', 'Свободен'], ['r', 'Резерв'], ['s', 'Продан']].map(([v, n]) => `<option value="${v}"${ADM.st === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label><label class="srch">${ic('eye')}<input type="search" data-adm="uq" placeholder="Номер юнита: A1-6, V-17…" value="${esc(ADM.uq || '')}"></label><span class="muted">Статус сразу меняется у всех агентов. Изменено вручную: ${changed}. Прайс-лист: ${esc(p.priceDate)}.</span></div>
-    <div class="scroll"><table class="ut adm-t"><thead><tr><th>Юнит</th><th>Тип</th><th>Площадь</th><th>Цена</th><th>По прайсу</th><th>Статус на сайте</th></tr></thead><tbody>${list.slice(0, 300).map(u => `<tr class="st-${u.st}"><td><b>${esc(ulabel(u))}</b></td><td>${esc(typeOf(u).name)}<small>${esc(u.rooms)} · ${esc(u.floor || '')}</small></td><td class="nw">${esc(m2(area(u)))}</td><td class="nw">${u.price ? money(u.price) : '—'}</td><td>${ST[u.st0]}</td><td><div class="stbtns">${['a', 'r', 's'].map(k => `<button class="stb2 st-${k}" aria-pressed="${u.st === k}" data-act="ast" data-key="${u.key}" data-v="${k}">${ST[k]}</button>`).join('')}</div>${STATUS[u.key] && STATUS[u.key] !== u.st0 ? '<small>изменено вручную</small>' : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">Нет юнитов по фильтру.</td></tr>'}</tbody></table></div>${list.length > 300 ? `<p class="muted">Показаны 300 из ${list.length} — уточните фильтр.</p>` : ''}`;
+    <div class="scroll"><table class="ut adm-t"><thead><tr><th>Юнит</th><th>Тип</th><th>Площадь</th><th>Цена</th><th>По прайсу</th><th>Статус на сайте</th></tr></thead><tbody>${list.slice(0, 300).map(u => `<tr class="st-${u.st}"><td><b>${esc(ulabel(u))}</b></td><td>${esc(typeOf(u).name)}<small>${esc(u.rooms)} · ${esc(u.floor || '')}</small></td><td class="nw">${esc(m2(area(u)))}</td><td class="nw">${u.price ? money(u.price) : 'Цена по запросу'}</td><td>${ST[u.st0]}</td><td><div class="stbtns">${['a', 'r', 's'].map(k => `<button class="stb2 st-${k}" aria-pressed="${u.st === k}" data-act="ast" data-key="${u.key}" data-v="${k}">${ST[k]}</button>`).join('')}</div>${STATUS[u.key] && STATUS[u.key] !== u.st0 ? '<small>изменено вручную</small>' : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">Нет юнитов по фильтру.</td></tr>'}</tbody></table></div>${list.length > 300 ? `<p class="muted">Показаны 300 из ${list.length} — уточните фильтр.</p>` : ''}`;
   }
   return top + `<main class="wrap adm">${kpi}<section class="card">${body}</section></main>`;
 }

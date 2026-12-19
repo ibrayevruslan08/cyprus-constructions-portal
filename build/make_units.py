@@ -58,5 +58,9 @@ for u in R:
     OUT.setdefault(pid,[])
     if any(x['id']==key for x in OUT[pid]): continue   # duplicate rows in a price list
     OUT[pid].append({k:v for k,v in o.items() if v not in (None,'')})
+# User decisions (19.12.2026): Pearl Island price list is outdated -> no prices; Phuket villas (blocks C) use the website areas.
+for x in OUT.get('pi',[]): x['price']=None; x['unf']=None
+for x in OUT.get('ph',[]):
+    if x['t']=='vil': x.update({'gross':285,'net':210,'ter':None,'roof':None,'total':None})
 json.dump(OUT,open(os.path.join(here,'units.json'),'w'),ensure_ascii=False,indent=0)
 for k,v in OUT.items(): print(k,len(v),sum(x['st']=='a' for x in v),sorted(set(x['t'] for x in v)))
