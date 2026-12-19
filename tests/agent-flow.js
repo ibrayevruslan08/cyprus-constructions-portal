@@ -1,8 +1,10 @@
 // Agent journey without a server (data.js api empty): registration, filters, every free unit page, calculator, KP, PDF in both brands, WhatsApp, mobile.
-const {chromium} = require('playwright');
+const {chromium} = require('playwright'); const fs = require('fs'), path = require('path');
+// local mode: the copy of data.js served to the test has no server URL, so accounts stay in the browser
+const data = fs.readFileSync(path.join(__dirname, '..', 'data.js'), 'utf8').replace(/api: *'[^']*'/, "api: ''");
 const B = process.env.BASE || 'http://localhost:8766/', OUT = process.env.OUT || '/tmp/shots';
 (async () => {
-  const b = await chromium.launch(); const ctx = await b.newContext({viewport:{width:1440, height:900}, acceptDownloads:true}); const pg = await ctx.newPage();
+  const b = await chromium.launch(); const ctx = await b.newContext({viewport:{width:1440, height:900}, acceptDownloads:true}); await ctx.route('**/data.js*', r => r.fulfill({body:data, contentType:'application/javascript'})); const pg = await ctx.newPage();
   const errs = []; pg.on('pageerror', e => errs.push('PE ' + e.message)); pg.on('console', m => {if (m.type() === 'error') errs.push('CE ' + m.text())});
   pg.on('requestfailed', r => {if (!/fonts\.(googleapis|gstatic)/.test(r.url())) errs.push('RF ' + r.url())});
   pg.on('response', r => {if (r.status() >= 400) errs.push('HTTP ' + r.status() + ' ' + r.url())});

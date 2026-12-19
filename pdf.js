@@ -255,7 +255,7 @@ async function pages(O, ME, X){
     y += 120;
     /* schedule */
     const ex = S.extras ? X.extrasFor(u.pid, s.net, u.t) : [];
-    const exH = ex.length ? 110 + ex.length * 40 : 0;
+    const exH = ex.length ? 250 + ex.length * 66 : 0;
     if (S.schedule) {
       const cols = [[M, 'left', '№'], [M + 60, 'left', 'Дата'], [M + 220, 'left', 'Платёж'], [W - M - 340, 'right', 'Сумма'], [W - M - 170, 'right', 'Оплачено'], [W - M, 'right', 'Остаток']];
       const head = yy => {box(ctx, M - 16, yy, W - 2 * M + 32, 48, 10, C.cream); cols.forEach(([x, a, n]) => text(ctx, n.toUpperCase(), x, yy + 31, {a, s:13, w:600, c:C.goldd, ls:2})); return yy + 48};
@@ -281,11 +281,25 @@ async function pages(O, ME, X){
       y += 30;
     }
     if (ex.length) {
-      if (y + exH > HH - 140) {ctx = page(); header(ctx); y = 200}
-      box(ctx, M - 16, y, W - 2 * M + 32, exH - 20, 16, C.paper, C.line);
-      text(ctx, 'ДОПОЛНИТЕЛЬНЫЕ РАСХОДЫ ПОКУПАТЕЛЯ', M + 10, y + 46, {s:14, w:600, c:C.goldd, ls:3});
-      let ey = y + 92;
-      ex.forEach(e => {text(ctx, e.n, M + 10, ey, {s:17, c:C.ink, max:440}); text(ctx, e.pct ? e.pct + '% · ≈ ' + X.money(e.amt) : e.gbp ? X.money(e.gbp) : e.text, M + 470, ey, {s:17, w:600, c:C.navy, max:300}); text(ctx, e.when, W - M - 10, ey, {a:'right', s:15, c:C.mut, max:310}); ey += 40});
+      if (y + exH > HH - 150) {ctx = page(); header(ctx); y = 200}
+      const exT = ex.reduce((a, e) => a + e.amt, 0);
+      box(ctx, M - 16, y, W - 2 * M + 32, exH - 20, 18, '#F4FAEC', C.gold); ctx.lineWidth = 1;
+      text(ctx, 'РАСХОДЫ ПОКУПАТЕЛЯ СВЕРХ ЦЕНЫ', M + 14, y + 50, {s:16, w:600, c:C.goldd, ls:3});
+      text(ctx, '≈ ' + X.money(exT), W - M - 14, y + 58, {a:'right', f:SERIF, s:44, w:500, c:C.navy});
+      text(ctx, (exT / s.net * 100).toFixed(1).replace('.', ',') + '% от цены ' + X.money(s.net), W - M - 14, y + 90, {a:'right', s:16, c:C.mut});
+      let ey = y + 140;
+      ex.forEach(e => {
+        ctx.fillStyle = C.line; ctx.fillRect(M + 14, ey - 34, W - 2 * M - 28, 1);
+        text(ctx, e.n, M + 14, ey, {s:21, w:600, c:C.ink, max:560});
+        text(ctx, e.when, M + 14, ey + 24, {s:15, c:C.mut, max:600});
+        text(ctx, e.pct ? String(e.pct).replace('.', ',') + '%' : 'от ' + X.money(2000), W - M - 260, ey + 8, {a:'right', s:19, w:600, c:C.goldd});
+        text(ctx, X.money(e.amt), W - M - 14, ey + 8, {a:'right', s:24, w:700, c:C.navy});
+        ey += 66;
+      });
+      ctx.fillStyle = C.navy; ctx.fillRect(M + 14, ey - 30, W - 2 * M - 28, 2);
+      text(ctx, 'Цена + расходы покупателя', M + 14, ey + 6, {s:21, w:700, c:C.navy});
+      text(ctx, X.money(s.net + exT), W - M - 14, ey + 10, {a:'right', f:SERIF, s:34, w:500, c:C.navy});
+      wrap(ctx, 'Ориентировочно, от цены по договору. Титул: 3% при первой покупке недвижимости в Северном Кипре, иначе 6%. Точные суммы подтверждает юрист покупателя.', M + 14, ey + 52, W - 2 * M - 28, 22, {s:14, c:C.mut, lines:2});
       y += exH;
     }
     if (y < HH - 190) wrap(ctx, 'Расчёт предварительный. Цена, наличие и график оплаты фиксируются в договоре' + (ig ? ' с Cyprus Constructions' : '') + ' на дату сделки.', M, Math.max(y + 10, HH - 200), W - 2 * M, 24, {s:15, c:C.mut, lines:2});

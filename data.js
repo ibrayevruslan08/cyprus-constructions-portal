@@ -29,10 +29,10 @@ window.CC = {
 
   /* Costs on top of the price. CC documents on the Drive give no amounts, so most are text to confirm with the developer. */
   extras: [
-    {n:'НДС (VAT) 5%', text:'уточнить у Cyprus Constructions', when:'обычно по графику, до передачи ключей'},
-    {n:'Гербовый сбор (stamp duty) 0,5%', text:'уточнить у Cyprus Constructions', when:'обычно в течение 21 дня после договора'},
-    {n:'Переоформление титула (Title deed)', text:'по тарифу ТРСК', when:'при выдаче титула'},
-    {n:'Юрист', text:'по договору', when:'до подписания договора'}
+    {id:'vat', n:'НДС (VAT)', pct:5, when:'по счёту застройщика, обычно до передачи ключей'},
+    {id:'stamp', n:'Гербовый сбор (stamp duty)', pct:0.5, when:'в течение 21 дня после подписания договора'},
+    {id:'title', n:'Переоформление титула (title deed)', pct:3, pct2:6, when:'при переоформлении титула на покупателя'},
+    {id:'lawyer', n:'Юрист', gbp:2000, when:'до подписания договора'}
   ],
 
   projects: [
