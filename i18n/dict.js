@@ -550,7 +550,7 @@ window.CCD = [
 ["Премиум-сегмент", "Premium segment", "Premium segment", "Segment premium", "Premiumsegment"],
 ["Проверьте email.", "Check the email.", "E-postayı kontrol edin.", "Sprawdź e-mail.", "Bitte E-Mail prüfen."],
 ["Проверяю…", "Checking…", "Kontrol ediliyor…", "Sprawdzam…", "Wird geprüft…"],
-["Продавайте", "Sell", "Satın", "Sprzedawaj", "Verkaufen Sie"],
+["Продавайте", "Sell", "Portföyünüze ekleyin:", "Sprzedawaj", "Verkaufen Sie"],
 ["Продан", "Sold", "Satıldı", "Sprzedany", "Verkauft"],
 ["Проданные", "Sold", "Satılanlar", "Sprzedane", "Verkaufte"],
 ["Продано", "Sold", "Satılan", "Sprzedano", "Verkauft"],
