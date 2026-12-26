@@ -26,7 +26,7 @@ const GSI = `window.google = {accounts:{id:{initialize(c){window.__gsi = c}, ren
   await A.fill('[name=phone]', '8 701 555 44 33'); await submit(A); ok((await A.textContent('#autherr')).includes('агентство'), 'agency required');
   await A.fill('[name=agency]', 'Hub'); await submit(A); ok(await wait(A), 'account created through Google');
   ok(await A.evaluate(() => {const m = JSON.parse(localStorage.getItem('cc-me')); return m.phone === '+77015554433' && m.email === 'aliya@gmail.com'}), 'phone and email in the profile');
-  await A.goto(B + '#/u/al/1-A1-6'); await A.click('[data-act=addcalc]'); await A.goto(B + '#/offer'); await A.click('[data-act=savekp]'); await A.waitForTimeout(600);
+  await A.goto(B + '#/u/al/1-A1-6'); await A.click('[data-act=addcalc]'); await A.waitForSelector('.pill, #drw.on .drw'); await A.waitForTimeout(3000); // saved by itself
 
   // another device, one press
   const A2 = await mk(aliya); await open(A2); await A2.click('.fakeg'); ok(await wait(A2), 'another device: in with one press'); await A2.goto(B + '#/offers'); await A2.waitForTimeout(400); ok((await A2.$$('.oc')).length === 1, 'the offers came along');
