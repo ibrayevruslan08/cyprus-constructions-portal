@@ -165,7 +165,8 @@ const API_ERR = {
   net:'Нет связи с сервером. Проверьте интернет и попробуйте ещё раз.', server:'Сервер временно недоступен. Попробуйте через минуту.',
   exists:'Этот номер уже зарегистрирован. Нажмите «Войти» и введите пароль.', not_found:'Агент с таким номером не найден. Проверьте номер или зарегистрируйтесь.',
   password:'Неверный пароль. Если забыли его, напишите администратору — он сбросит пароль.', blocked:'Доступ к порталу приостановлен. Свяжитесь с администратором.',
-  phone:'Укажите телефон полностью, с кодом страны.', fields:'Заполните имя и агентство.', auth:'Сессия устарела. Войдите ещё раз.'
+  phone:'Укажите телефон полностью, с кодом страны.', fields:'Заполните имя и агентство.', auth:'Сессия устарела. Войдите ещё раз.',
+  google:'Google не подтвердил вход. Нажмите кнопку Google ещё раз.', google_off:'Вход через Google сейчас выключен. Войдите по номеру и паролю.', google_only:'У этого кабинета нет пароля. Войдите через Google.'
 };
 async function api(action, body = {}, tries = 2){
   if (!D.api) return null;
@@ -199,13 +200,63 @@ async function login(phoneIn, pass){
   if (D.api) {
     const r = await api('login', {phone, hash});
     if (!r || !r.ok) return errText(r);
-    ME = {...r.agent, phone}; store.set('cc-me', ME); mergeOffers(phone, r.offers); if (r.units) applyStatus(r.units);
-    return '';
+    signedIn(r); return '';
   }
   const u = store.get('cc-users', {})[phone];
   if (!u) return API_ERR.not_found;
   if (u.hash !== hash) return 'Неверный пароль.';
   ME = u.prof; store.set('cc-me', ME); return '';
+}
+function signedIn(r){
+  const phone = '+' + phoneKey(r.agent.phone);
+  ME = {...r.agent, phone}; store.set('cc-me', ME); mergeOffers(phone, r.offers); if (r.units) applyStatus(r.units);
+}
+
+/* ---------- sign in with Google ----------
+   The server tells the site its OAuth client ID ("status", "me"). Until it does, there is no Google button.
+   A Google account the server does not know yet goes through one more step: GOOG keeps it while the agent fills in the form (greg: new agent, glink: agent who already has a password). */
+let GID = store.get('cc-gid', ''), GOOG = null, GSI = null, GSI_ID = '';
+/* Google refuses to sign in inside the browsers built into other apps */
+const INAPP = /; wv\)|FBAN|FBAV|Instagram/.test(navigator.userAgent);
+const googleOn = () => !!(D.api && GID && !INAPP);
+function setGid(v){v = v || ''; if (v === GID) return; GID = v; store.set('cc-gid', v); googleBtn()}
+const loadGsi = () => GSI || (GSI = new Promise((ok, no) => {
+  const s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.async = true; s.onload = ok;
+  s.onerror = () => {GSI = null; s.remove(); no(new Error('gsi'))}; document.head.append(s);
+}));
+async function googleBtn(){
+  const box = $('#gbox'); if (!box) return;
+  box.hidden = !googleOn(); if (box.hidden) return;
+  try {
+    await loadGsi();
+    if (GSI_ID !== GID) {google.accounts.id.initialize({client_id:GID, callback:r => googleIn(r.credential)}); GSI_ID = GID}
+    const el = $('#gbtn'); if (!el) return;
+    google.accounts.id.renderButton(el, {type:'standard', theme:'outline', size:'large', shape:'rectangular', logo_alignment:'center', text:'continue_with', locale:I18.lang, width:Math.min(400, Math.floor(el.clientWidth))});
+  } catch (e) {const b = $('#gbox'); if (b) b.hidden = true}
+}
+async function googleIn(credential){
+  const say = t => {const e = $('#autherr'); if (e) e.textContent = t; else if (t) toast(t, 5000)};
+  const box = $('#gbox'); say(''); if (box) box.classList.add('busy');
+  const r = await api('google', {credential}); if (box) box.classList.remove('busy');
+  if (r && r.ok) {signedIn(r); return welcome()}
+  if (r && r.error === 'google_new') {GOOG = {credential, ...r.profile, known:r.known, step:r.known ? 'glink' : 'greg'}; return authDlg()}
+  say(errText(r));
+}
+/* the second step; returns an error text or '' */
+async function googleFinish(fd){
+  const phone = '+' + phoneKey(fd.phone), credential = GOOG.credential;
+  const r = GOOG.step === 'greg' ? await api('googleRegister', {credential, agent:{fn:fd.fn.trim(), ln:(fd.ln || '').trim(), agency:fd.agency.trim(), city:(fd.city || '').trim(), phone}})
+    : await api('googleLink', {credential, phone, hash:await sha(phoneKey(fd.phone) + ':' + fd.pass)});
+  if (r && r.ok) {signedIn(r); return ''}
+  const err = errText(r);
+  if (r && r.error === 'google') {GOOG = null; authDlg('login')}
+  if (r && r.error === 'exists') {GOOG = {...GOOG, step:'glink', phone:fd.phone}; authDlg(); return 'Этот номер уже зарегистрирован. Введите пароль от кабинета.'}
+  return err;
+}
+function authDlg(mode){showDlg(authHtml(GOOG ? GOOG.step : mode), 'authd'); googleBtn()}
+function welcome(isNew){
+  GOOG = null; dlgClose(); loadMine(); location.hash = PENDING || '#/units'; PENDING = null; render();
+  toast(isNew ? 'Кабинет создан. Добро пожаловать!' : 'Здравствуйте, ' + ME.fn + '!');
 }
 /* unit statuses set by the admin override the price list */
 let STATUS = store.get('cc-status', {});
@@ -220,10 +271,10 @@ async function syncServer(){
   if (!D.api) return;
   if (ME && ME.token) {
     const r = await api('me', {phone:ME.phone, token:ME.token}, 1);
-    if (r && r.ok) {ME = {...ME, ...r.agent, logo:r.agent.logo || ME.logo}; store.set('cc-me', ME); mergeOffers(ME.phone, r.offers); OFFERS = store.get(okey(), []); if (applyStatus(r.units) || true) rerender()}
+    if (r && r.ok) {ME = {...ME, ...r.agent, logo:r.agent.logo || ME.logo}; store.set('cc-me', ME); mergeOffers(ME.phone, r.offers); OFFERS = store.get(okey(), []); setGid(r.google); if (applyStatus(r.units) || true) rerender()}
     else if (r && (r.error === 'auth' || r.error === 'blocked')) {toast(errText(r), 5000); logout()}
   } else {
-    const r = await api('status', {}, 1); if (r && r.ok && applyStatus(r.units)) rerender();
+    const r = await api('status', {}, 1); if (r && r.ok) {setGid(r.google); if (applyStatus(r.units)) rerender()}
   }
 }
 function rerender(){if (route().v === 'admin') return; const y = scrollY; render(); scrollTo(0, y)}
@@ -315,38 +366,41 @@ function landing(){
 
 /* ---------- auth modal ---------- */
 function authHtml(mode){
-  const reg = mode === 'reg';
-  return `<div class="auth"><div class="auth-ph" style="background-image:url(${img(reg ? 'ph-cab' : 'hw-hero', 1)})"><div><img src="img/logo-cc-w.png" alt=""><ul><li>Актуальные цены и наличие</li><li>Калькулятор рассрочки 0%</li><li>КП с логотипом и без</li></ul></div></div>
+  const reg = mode === 'reg', greg = mode === 'greg', glink = mode === 'glink', step2 = greg || glink, g = GOOG || {};
+  const head = {reg:['Регистрация агента', 'Создайте кабинет'], login:['Вход для агентов', 'С возвращением'], greg:['Вход через Google', 'Осталось чуть-чуть'], glink:['Вход через Google', 'Подключите Google к кабинету']}[mode];
+  return `<div class="auth"><div class="auth-ph" style="background-image:url(${img(reg || greg ? 'ph-cab' : 'hw-hero', 1)})"><div><img src="img/logo-cc-w.png" alt=""><ul><li>Актуальные цены и наличие</li><li>Калькулятор рассрочки 0%</li><li>КП с логотипом и без</li></ul></div></div>
   <form class="auth-f" id="authf" novalidate data-mode="${mode}">
-    <div class="eyebrow dk">${reg ? 'Регистрация агента' : 'Вход для агентов'}</div>
-    <h3>${reg ? 'Создайте кабинет' : 'С возвращением'}</h3>
-    ${reg ? `<div class="two"><label class="fl"><span>Имя</span><input name="fn" autocomplete="given-name" required></label><label class="fl"><span>Фамилия</span><input name="ln" autocomplete="family-name" required></label></div>
+    <div class="eyebrow dk">${head[0]}</div>
+    <h3>${head[1]}</h3>
+    ${step2 ? `<p class="gacc">${ic('check')}<b data-notr>${esc(g.email)}</b></p><p class="gnote">${greg ? 'Заполните данные один раз. Дальше вход будет в одно нажатие, без пароля.' : g.known ? 'Кабинет с этой почтой уже есть. Введите его телефон и пароль один раз, дальше входите через Google.' : 'Введите телефон и пароль от кабинета один раз, дальше входите через Google.'}</p>`
+      : `<div class="gbox" id="gbox"${googleOn() ? '' : ' hidden'}><div id="gbtn" data-notr></div><div class="gor"><span>или по номеру телефона</span></div></div>`}
+    ${reg || greg ? `<div class="two"><label class="fl"><span>Имя</span><input name="fn" autocomplete="given-name" value="${esc(g.fn)}" required></label><label class="fl"><span>Фамилия</span><input name="ln" autocomplete="family-name" value="${esc(g.ln)}" required></label></div>
     <label class="fl"><span>Агентство</span><input name="agency" autocomplete="organization" placeholder="Если работаете самостоятельно — «частный агент»" required></label>
-    <div class="two"><label class="fl"><span>Город / страна</span><input name="city"></label><label class="fl"><span>Email</span><input name="email" type="email" autocomplete="email" required></label></div>` : ''}
-    <label class="fl"><span>Телефон / WhatsApp</span><input name="phone" type="tel" autocomplete="tel" placeholder="+7 900 000 00 00" required></label>
-    <label class="fl"><span>Пароль${reg ? ' (минимум 6 символов)' : ''}</span><span class="pw"><input name="pass" type="password" autocomplete="${reg ? 'new-password' : 'current-password'}" minlength="6" required><button type="button" class="eyeb" data-act="eyepass" aria-label="Показать пароль">${ic('eye')}</button></span></label>
-    ${reg ? '<label class="cons"><input type="checkbox" name="ok" checked> Согласен на передачу моих контактов застройщику Cyprus Constructions</label>' : ''}
+    ${greg ? '<label class="fl"><span>Город / страна</span><input name="city"></label>' : '<div class="two"><label class="fl"><span>Город / страна</span><input name="city"></label><label class="fl"><span>Email</span><input name="email" type="email" autocomplete="email" required></label></div>'}` : ''}
+    <label class="fl"><span>Телефон / WhatsApp</span><input name="phone" type="tel" autocomplete="tel" placeholder="+7 900 000 00 00" value="${esc(g.phone)}" required></label>
+    ${greg ? '' : `<label class="fl"><span>Пароль${reg ? ' (минимум 6 символов)' : ''}</span><span class="pw"><input name="pass" type="password" autocomplete="${reg ? 'new-password' : 'current-password'}" minlength="6" required><button type="button" class="eyeb" data-act="eyepass" aria-label="Показать пароль">${ic('eye')}</button></span></label>`}
+    ${reg || greg ? '<label class="cons"><input type="checkbox" name="ok" checked> Согласен на передачу моих контактов застройщику Cyprus Constructions</label>' : ''}
     <div class="err" id="autherr"></div>
-    <button class="btn gold wide">${reg ? 'Создать кабинет' : 'Войти'}</button>
-    ${reg ? '' : '<p class="forgot">Забыли пароль? Напишите менеджеру Cyprus Constructions — он сбросит пароль, и вы войдёте с новым.</p>'}
-    <p class="switch">${reg ? 'Уже есть аккаунт? <a href="#/login">Войти</a>' : 'Нет аккаунта? <a href="#/register">Зарегистрироваться</a>'}</p>
+    <button class="btn gold wide">${AUTH_BTN[mode]}</button>
+    ${reg || greg ? '' : '<p class="forgot">Забыли пароль? Напишите менеджеру Cyprus Constructions — он сбросит пароль, и вы войдёте с новым.</p>'}
+    <p class="switch">${greg ? 'Уже есть кабинет? <a href="#" data-act="gstep" data-s="glink">Подключить его</a>' : glink ? 'Нет кабинета? <a href="#" data-act="gstep" data-s="greg">Создать новый</a>' : reg ? 'Уже есть аккаунт? <a href="#/login">Войти</a>' : 'Нет аккаунта? <a href="#/register">Зарегистрироваться</a>'}</p>
   </form></div>`;
 }
+const AUTH_BTN = {reg:'Создать кабинет', login:'Войти', greg:'Создать кабинет', glink:'Подключить и войти'};
 async function submitAuth(f){
   const fd = Object.fromEntries(new FormData(f)); const err = $('#autherr'); err.textContent = '';
-  const reg = f.dataset.mode === 'reg';
+  const mode = f.dataset.mode, step2 = mode === 'greg' || mode === 'glink', reg = mode === 'reg' || mode === 'greg';
   if (phoneKey(fd.phone).length < 9) return err.textContent = 'Укажите телефон полностью, с кодом страны, например +90 533 123 45 67.';
-  if ((fd.pass || '').length < 6) return err.textContent = 'Пароль — минимум 6 символов.';
+  if (mode !== 'greg' && (fd.pass || '').length < 6) return err.textContent = 'Пароль — минимум 6 символов.';
   if (reg && fd.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(fd.email.trim())) return err.textContent = 'Проверьте email.';
   if (reg && (!fd.fn.trim() || !fd.agency.trim())) return err.textContent = 'Заполните имя и агентство.';
-  if (reg && !(fd.email || '').trim()) return err.textContent = 'Укажите email — по нему менеджер сможет связаться с вами.';
+  if (mode === 'reg' && !(fd.email || '').trim()) return err.textContent = 'Укажите email — по нему менеджер сможет связаться с вами.';
   if (reg && !fd.ok) return err.textContent = 'Нужно согласие на передачу контактов.';
-  const b = $('button', f); b.disabled = true; b.textContent = 'Подождите…';
-  const e = reg ? await register(fd) : await login(fd.phone, fd.pass);
-  b.disabled = false; b.textContent = reg ? 'Создать кабинет' : 'Войти';
-  if (e) return err.textContent = e;
-  dlgClose(); loadMine(); location.hash = PENDING || '#/units'; PENDING = null; render();
-  toast(reg ? 'Кабинет создан. Добро пожаловать!' : 'Здравствуйте, ' + ME.fn + '!');
+  const b = $('button.gold', f); b.disabled = true; b.textContent = 'Подождите…';
+  const e = step2 ? await googleFinish(fd) : reg ? await register(fd) : await login(fd.phone, fd.pass);
+  b.disabled = false; b.textContent = AUTH_BTN[mode];
+  if (e) return $('#autherr').textContent = e;
+  welcome(reg);
 }
 
 /* ---------- shell ---------- */
@@ -745,7 +799,7 @@ function adminView(){
   if (ADM.tab === 'agents') {
     const list = ag.filter(a => !q || Object.values(a).join(' ').toLowerCase().includes(q)).sort((a, b) => String(b.created).localeCompare(String(a.created)));
     body = `<div class="adm-bar"><label class="srch">${ic('eye')}<input type="search" data-adm="q" placeholder="Поиск: имя, агентство, телефон, email" value="${esc(ADM.q)}"></label><button class="btn sm line" data-act="acsv">${ic('copy')} Скопировать таблицу</button></div>
-    <div class="scroll"><table class="ut adm-t"><thead><tr><th>Агент</th><th>Агентство</th><th>Телефон</th><th>Email</th><th>Регистрация</th><th>Последний вход</th><th>КП</th><th></th></tr></thead><tbody>${list.map(a => {const ph = String(a.phone || '').replace(/\D/g, ''); return `<tr class="${a.blocked ? 'blk' : ''}"><td><b>${esc(a.fn + ' ' + a.ln)}</b>${a.role ? `<small>${esc(a.role)}</small>` : ''}${a.city ? `<small>${esc(a.city)}</small>` : ''}</td><td>${esc(a.agency)}</td><td class="nw"><a href="https://wa.me/${ph}" target="_blank" rel="noopener">${ic('wa')} ${esc(a.phone)}</a></td><td>${a.email ? `<a href="mailto:${esc(a.email)}">${esc(a.email)}</a>` : '—'}</td><td class="nw">${fdt(a.created)}</td><td class="nw">${fdt(a.lastLogin)}${a.logins ? `<small>${esc(a.logins)} ${plural(+a.logins, 'вход', 'входа', 'входов')}</small>` : ''}</td><td>${esc(a.offers || 0)}</td><td class="nw"><button class="mini" title="Сбросить пароль" data-act="areset" data-id="${esc(a.id)}">${ic('lock')}</button> <button class="mini${a.blocked ? ' on' : ''}" title="${a.blocked ? 'Разблокировать' : 'Заблокировать'}" data-act="ablock" data-id="${esc(a.id)}" data-b="${a.blocked ? 0 : 1}">${ic('x')}</button> <button class="mini" title="Удалить агента" data-act="adel" data-id="${esc(a.id)}">${ic('trash')}</button></td></tr>`}).join('') || '<tr><td colspan="8" class="muted">Пока никто не зарегистрировался.</td></tr>'}</tbody></table></div>`;
+    <div class="scroll"><table class="ut adm-t"><thead><tr><th>Агент</th><th>Агентство</th><th>Телефон</th><th>Email</th><th>Регистрация</th><th>Последний вход</th><th>КП</th><th></th></tr></thead><tbody>${list.map(a => {const ph = String(a.phone || '').replace(/\D/g, ''); return `<tr class="${a.blocked ? 'blk' : ''}"><td><b>${esc(a.fn + ' ' + a.ln)}</b>${a.role ? `<small>${esc(a.role)}</small>` : ''}${a.city ? `<small>${esc(a.city)}</small>` : ''}</td><td>${esc(a.agency)}</td><td class="nw"><a href="https://wa.me/${ph}" target="_blank" rel="noopener">${ic('wa')} ${esc(a.phone)}</a></td><td>${a.email ? `<a href="mailto:${esc(a.email)}">${esc(a.email)}</a>` : '—'}${a.google ? '<small>вход через Google</small>' : ''}</td><td class="nw">${fdt(a.created)}</td><td class="nw">${fdt(a.lastLogin)}${a.logins ? `<small>${esc(a.logins)} ${plural(+a.logins, 'вход', 'входа', 'входов')}</small>` : ''}</td><td>${esc(a.offers || 0)}</td><td class="nw"><button class="mini" title="Сбросить пароль" data-act="areset" data-id="${esc(a.id)}">${ic('lock')}</button> <button class="mini${a.blocked ? ' on' : ''}" title="${a.blocked ? 'Разблокировать' : 'Заблокировать'}" data-act="ablock" data-id="${esc(a.id)}" data-b="${a.blocked ? 0 : 1}">${ic('x')}</button> <button class="mini" title="Удалить агента" data-act="adel" data-id="${esc(a.id)}">${ic('trash')}</button></td></tr>`}).join('') || '<tr><td colspan="8" class="muted">Пока никто не зарегистрировался.</td></tr>'}</tbody></table></div>`;
   } else if (ADM.tab === 'offers') {
     const list = of.filter(o => !q || Object.values(o).join(' ').toLowerCase().includes(q)).sort((a, b) => String(b.updated).localeCompare(String(a.updated)));
     body = `<div class="adm-bar"><label class="srch">${ic('eye')}<input type="search" data-adm="q" placeholder="Поиск: агент, объект" value="${esc(ADM.q)}"></label><button class="btn sm line" data-act="ocsv">${ic('copy')} Скопировать таблицу</button></div>
@@ -802,9 +856,9 @@ function render(){
   document.title = 'Cyprus Constructions · портал агента';
   if (r.v === 'login' || r.v === 'register') {
     if (ME) {location.hash = '#/units'; return}
-    app.innerHTML = landing(); showDlg(authHtml(r.v === 'register' ? 'reg' : 'login'), 'authd'); bindNav(); return;
+    app.innerHTML = landing(); authDlg(r.v === 'register' ? 'reg' : 'login'); bindNav(); return;
   }
-  if (!ME || !r.v) {dlgClose(); app.innerHTML = landing(); bindNav(); if (r.v && !ME) {PENDING = location.hash; showDlg(authHtml('login'), 'authd')} return}
+  if (!ME || !r.v) {dlgClose(); app.innerHTML = landing(); bindNav(); if (r.v && !ME) {PENDING = location.hash; authDlg('login')} return}
   dlgClose();
   let body = '';
   const view = r.v === 'u' ? 'units' : r.v === 'p' ? 'projects' : r.v;
@@ -835,6 +889,7 @@ document.addEventListener('click', async e => {
   if (a === 'kplang') {OFFER.lang = t.dataset.l; saveDraft(); const y = window.scrollY; render(); window.scrollTo(0, y); return}
   if (a === 'login') {location.hash = '#/login'; return}
   if (a === 'reg') {location.hash = '#/register'; return}
+  if (a === 'gstep') {e.preventDefault(); if (GOOG) {GOOG.step = t.dataset.s; authDlg()} return}
   if (a === 'dclose') {dlgClose(); if (/^#\/(login|register)/.test(location.hash)) location.hash = '#/'; return}
   if (a === 'logout') return logout();
   if (a === 'menu') {$('#side').classList.toggle('open'); return}
@@ -893,7 +948,7 @@ document.addEventListener('submit', e => {
   if (e.target.id === 'proff') {const fd = Object.fromEntries(new FormData(e.target)); saveProfile(fd); toast('Профиль сохранён'); render()}
 });
 dlg.addEventListener('click', e => {if (e.target === dlg) {dlgClose(); if (/^#\/(login|register)/.test(location.hash)) location.hash = '#/'}});
-dlg.addEventListener('close', () => {if (/^#\/(login|register)/.test(location.hash) && !ME) history.replaceState(null, '', '#/')});
+dlg.addEventListener('close', () => {if (!dlg.open) GOOG = null; if (/^#\/(login|register)/.test(location.hash) && !ME) history.replaceState(null, '', '#/')});
 document.addEventListener('keydown', e => {if (dlg.open && dlg._lb && dlg.classList.contains('lbd')) {if (e.key === 'ArrowLeft') dlg._lb(dlg._i() - 1); if (e.key === 'ArrowRight') dlg._lb(dlg._i() + 1)}});
 
 applyStatus(STATUS);
