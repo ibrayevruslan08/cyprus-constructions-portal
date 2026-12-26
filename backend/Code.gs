@@ -8,7 +8,7 @@
  */
 const ADMIN_PASSWORD = 'СМЕНИТЕ-ПАРОЛЬ';
 /* Sign in with Google: paste the OAuth Client ID (ends with .apps.googleusercontent.com) between the quotes, see backend/SETUP.md. Empty = no Google button on the site. The ID is public, not a password. */
-const GOOGLE_CLIENT_ID = '';
+const GOOGLE_CLIENT_ID = '136690146411-sc5kgpopglsppo8rm7trc8lrqbmbnsv7.apps.googleusercontent.com';
 
 const AGENT_COLS = ['id', 'created', 'fn', 'ln', 'agency', 'role', 'city', 'email', 'phone', 'web', 'hash', 'token', 'lastLogin', 'logins', 'offers', 'blocked', 'logo', 'google'];
 const OFFER_COLS = ['id', 'agentId', 'agent', 'phone', 'name', 'units', 'total', 'brand', 'status', 'created', 'updated', 'json'];

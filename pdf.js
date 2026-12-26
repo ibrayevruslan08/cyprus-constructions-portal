@@ -103,7 +103,7 @@ async function pages(O, ME, X){
     ctx.fillStyle = C.gold; ctx.fillRect(M, y + 26, 90, 3);
     if (items.length === 1) {
       y += 110; y += wrap(ctx, t0.name, M, y, W - 2 * M, 92, {f:SERIF, s:84, c:'#fff', lines:2});
-      text(ctx, X.ulabel(u0) + ' · ' + p0.name + ', ' + p0.place, M, y + 4, {s:30, c:'rgba(255,255,255,.9)', max:W - 2 * M});
+      text(ctx, LT(X.ulabel(u0)) + ' · ' + p0.name + ', ' + LT(p0.place), M, y + 4, {s:30, c:'rgba(255,255,255,.9)', max:W - 2 * M});
       text(ctx, [X.kindOf(u0), u0.rooms, X.m2(u0.net)].filter(Boolean).join(' · '), M, y + 50, {s:24, c:'rgba(255,255,255,.7)', max:W - 2 * M});
     } else {
       const projs = [...new Set(items.map(i => X.PJ[X.UK[i.key].pid].name))];

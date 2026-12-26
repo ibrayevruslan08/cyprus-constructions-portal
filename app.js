@@ -122,7 +122,6 @@ function schedule(price, p){
   return {price, disc, net, markup, total, dep, downTotal, downPct, downN, rows, inst, perInst:inst.length ? inst[0].a : 0, n:inst.length, every, keysD, n1, n2, start, end:last, months:monthsBetween(start, last), p};
 }
 const everyName = e => ({1:'ежемесячно', 2:'раз в 2 месяца', 3:'раз в квартал', 6:'раз в полгода', 12:'раз в год'})[e] || 'раз в ' + e + ' мес.';
-const instText = s => {if (!s.n) return ''; if (s.n1 && s.n2) {const a = s.inst[0].a, b = s.inst[s.inst.length - 1].a; if (Math.abs(a - b) > 1) return s.n1 + ' × ' + money(a) + ' + ' + s.n2 + ' × ' + money(b)} return s.n + ' × ' + money(s.perInst)};
 function planSummary(s){
   if (!s.inst.length) return 'Полная оплата: ' + money(s.total);
   return 'Первый взнос ' + money(s.downTotal) + ' (' + Math.round(s.downTotal / s.total * 100) + '%' + (s.downN > 1 ? ', ' + s.downN + ' частями помесячно' : '') + '), затем ' + s.inst.length + ' ' + plural(s.inst.length, 'платёж', 'платежа', 'платежей') + ' ' + everyName(s.every) + (s.markup ? '' : ' без процентов');
@@ -669,7 +668,7 @@ function waText(){
   if (many) {L.push(''); L.push(T('Итого по предложению') + ': *' + money(offerTotal(OFFER)) + '*')}
   if (OFFER.note) {L.push(''); L.push('💬 ' + OFFER.note)}
   L.push(''); L.push('📎 ' + T('Фото, планировки и полный график платежей — в PDF.'));
-  const me = KP.contact(), [tel, dep] = D.company.phones[0];
+  const me = KP.contact(), [tel, dep] = D.company.phones[0] || [];
   if (me) {L.push(''); L.push(T('Ваш агент') + ': *' + [me.fn, me.ln].filter(Boolean).join(' ') + '*' + (me.agency ? ', ' + me.agency : '')); L.push('📞 ' + me.phone + (me.email ? '\n✉️ ' + me.email : ''))}
   if (cc) {L.push(''); L.push(D.company.name + ', ' + T(dep)); L.push('📞 ' + tel)}
   return FX.wa(L.join('\n'), OFFER, {main:x => /^💷/.test(x) || x.startsWith(T('Итого по предложению'))});
@@ -852,7 +851,7 @@ dlg.addEventListener('close', () => {if (!dlg.open) GOOG = null; if (/^#\/(login
 document.addEventListener('keydown', e => {if (dlg.open && dlg._lb && dlg.classList.contains('lbd')) {if (e.key === 'ArrowLeft') dlg._lb(dlg._i() - 1); if (e.key === 'ArrowRight') dlg._lb(dlg._i() + 1)}});
 
 const KP = window.KPPanel({D, UK, PJ, I18, FX, store, api, esc, ic, img, money, plural, today, toast, showDlg, dlgClose, typeOf, ulabel, cover, schedule, offerName, offerTotal, kpLang, fdt, fname, waText, pdfCtx, download, redraw, saveProfile, saveDraft, saveOffers,
-  cfg:{key:'cc', brand:'cc', name:'Cyprus Constructions', logo:'img/logo-cc-w.png', phone:D.company.phones[0][0], note:'Например: курорт со спа и пляжем — удобно сдавать в аренду.', server:!!D.api, pdf:window.CCPDF},
+  cfg:{key:'cc', brand:'cc', name:'Cyprus Constructions', logo:'img/logo-cc-w.png', phone:(D.company.phones[0] || [])[0] || '', note:'Например: курорт со спа и пляжем — удобно сдавать в аренду.', server:!!D.api, pdf:window.CCPDF},
   me:() => ME, offer:() => OFFER, setOffer:o => {OFFER = o; navBadge()}, setItems:l => {OFFER.items = l}, offers:() => OFFERS, setOffers:l => {OFFERS = l},
   blank:blankOffer, has:inOffer, add:addToOffer, extras:kpExtras, badge:navBadge, admin:() => ADM.data, signOut:r => {toast(errText(r), 5000); logout()}});
 

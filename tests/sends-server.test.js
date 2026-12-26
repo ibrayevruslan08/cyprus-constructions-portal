@@ -1,12 +1,12 @@
 // Register of sent offers (Code.gs action "logSend"). Run: node tests/sends-server.test.js
 const {spawn} = require('child_process'), path = require('path');
-const PORT = 8797, URL = 'http://localhost:' + PORT, root = path.join(__dirname, '..');
+const PORT = process.env.PORT || 8797, URL = 'http://localhost:' + PORT, root = path.join(__dirname, '..');
 const srv = spawn('node', [path.join(__dirname, 'mock/server.js'), path.join(root, 'backend/Code.gs'), PORT]);
 const post = b => fetch(URL, {method:'POST', body:JSON.stringify(b)}).then(r => r.json());
 let bad = 0; const ok = (c, n) => {console.log((c ? 'OK   ' : 'FAIL ') + n); if (!c) bad++};
 srv.stdout.once('data', async () => {
   try {
-    const src = require('fs').readFileSync(path.join(root, 'backend/Code.gs'), 'utf8'), admin = src.match(/ADMIN_PASSWORD = '([^']*)'/)[1];
+    const src = require('fs').readFileSync(path.join(root, 'backend/Code.gs'), 'utf8'), admin = /function adminPass_/.test(src) ? 'mock-admin-pass' : src.match(/ADMIN_PASSWORD = '([^']*)'/)[1];
     const r = await post({action:'register', hash:'h', agent:{fn:'Тест', ln:'Агент', agency:'Тест', phone:'+77001112233'}}), me = {phone:'+77001112233', token:r.token};
     const send = {id:'S1', offerId:'KP1', name:'Студия', units:'ph:101', total:170000, currency:'KZT', channel:'telegram', lang:'ru', brand:'agent', device:'phone'};
     ok((await post({action:'logSend', ...me, send})).ok, 'a send is accepted');

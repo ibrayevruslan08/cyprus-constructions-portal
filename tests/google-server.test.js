@@ -1,6 +1,6 @@
 // Sign in with Google on the server (Code.gs, actions google / googleRegister / googleLink). Run: node tests/google-server.test.js
 const {spawn} = require('child_process'), path = require('path');
-const PORT = 8798, URL = 'http://localhost:' + PORT, root = path.join(__dirname, '..'), ID = '123-abc.apps.googleusercontent.com';
+const PORT = process.env.PORT || 8798, URL = 'http://localhost:' + PORT, root = path.join(__dirname, '..'), ID = '123-abc.apps.googleusercontent.com';
 const srv = spawn('node', [path.join(__dirname, 'mock/server.js'), path.join(root, 'backend/Code.gs'), PORT], {env:{...process.env, GOOGLE_CLIENT_ID:ID}});
 srv.stderr.on('data', d => process.stderr.write(d));
 const post = b => fetch(URL, {method:'POST', body:JSON.stringify(b)}).then(r => r.json());
@@ -8,7 +8,7 @@ const tok = q => fetch(URL + '/idtoken?' + new URLSearchParams(q)).then(r => r.t
 let bad = 0; const ok = (c, n) => {console.log((c ? 'OK   ' : 'FAIL ') + n); if (!c) bad++};
 srv.stdout.once('data', async () => {
   try {
-    const src = require('fs').readFileSync(path.join(root, 'backend/Code.gs'), 'utf8'), admin = src.match(/ADMIN_PASSWORD = '([^']*)'/)[1];
+    const src = require('fs').readFileSync(path.join(root, 'backend/Code.gs'), 'utf8'), admin = /function adminPass_/.test(src) ? 'mock-admin-pass' : src.match(/ADMIN_PASSWORD = '([^']*)'/)[1];
     const g = async (action, q, more) => post({action, credential:await tok(q), ...more});
     ok((await post({action:'status'})).google === ID, 'the site learns the client ID from the server');
 

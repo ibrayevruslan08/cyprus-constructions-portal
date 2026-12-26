@@ -6,16 +6,23 @@
    What it does:
    - every change goes at once to the draft, to «Мои КП» and, a few seconds later, to the server;
    - the PDF is drawn while the agent chooses, so a tap on a messenger opens the phone's «Share» menu at once;
-   - every send is written to the register on the server ("logSend"). Without a connection it waits in the browser and goes later. */
+   - every send is written to the register on the server ("logSend"). Without a connection it waits in the browser and goes later.
+
+   What a portal may add (all optional): link, links, apps, setLang (sending a link, own messenger addresses, language of the whole portal),
+   unitPlan (payment plan inside the unit's card), fields and sig (own fields, and what of them changes the PDF), toServer (the offer without what must stay in the browser). */
 window.KPPanel = function(a){
 'use strict';
 const {D, UK, PJ, I18, FX, cfg, store, api, esc, ic, img, money, plural, today, toast, showDlg, dlgClose, typeOf, ulabel, cover, schedule, offerName, offerTotal, kpLang, fdt} = a;
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const O = () => a.offer(), ME = () => a.me();
+const W = t => (cfg.words || {})[t] || t; // a portal may have its own word for a unit
 const key = k => `${cfg.key}-${k}-${ME() ? ME().phone : ''}`;
-const units = n => n + ' ' + plural(n, 'юнит', 'юнита', 'юнитов');
+const units = n => n + ' ' + plural(n, ...(cfg.unit || ['юнит', 'юнита', 'юнитов']));
 const clone = o => JSON.parse(JSON.stringify(o));
-const isPhone = () => matchMedia('(max-width:900px)').matches, isTouch = () => matchMedia('(pointer:coarse)').matches;
+/* the page with the catalogue of units */
+const CAT = cfg.catalog || '#/units', inCat = () => location.hash.startsWith(CAT);
+const toCat = () => {if (!inCat()) location.hash = CAT};
+const isTouch = () => matchMedia('(pointer:coarse)').matches;
 
 /* ---------- what the agent chose last time: logo, contacts, what to show, currency ---------- */
 const prefs = () => store.get(key('kp-prefs'), {});
@@ -29,8 +36,19 @@ function fresh(){
 /* the agent's phone in the offer may differ from the one used to sign in */
 const phone = () => prefs().phone || ME().phone;
 const meName = () => [ME().fn, ME().ln].filter(Boolean).join(' ');
-/* whose contacts go to the client: null means only the developer's */
-const contact = () => O().brand !== 'agent' && O().mine === false ? null : {...ME(), phone:phone()};
+/* whose contacts go to the client: null means only the developer's. A developer without a phone (cfg.phone empty) is always shown with the agent's contacts */
+const onlyDev = () => O().brand !== 'agent' && O().mine === false && !!cfg.phone;
+const contact = () => onlyDev() ? null : {...ME(), phone:phone()};
+/* a portal with client pages (a.link) can send a link to the offer instead of the file */
+const linkOn = () => !!a.link && (prefs().link === undefined ? !!cfg.linkOn : prefs().link);
+/* units without a list price: the agent types the price the sales office gave */
+const noPrice = () => O().items.filter(i => UK[i.key] && !(+i.price > 0));
+function priceless(){
+  if (!noPrice().length) return false;
+  toast(W('Впишите цену юнита. Её сообщает отдел продаж застройщика.'), 5000);
+  const e = BOX && $$('[data-kprice]', BOX).find(x => !(+x.value > 0)); if (e) {e.scrollIntoView({block:'center'}); e.focus()}
+  return true;
+}
 
 /* ---------- saving ---------- */
 /* went to a client: from now on this offer stays as the client saw it. A downloaded PDF or a copied text does not count */
@@ -60,7 +78,7 @@ async function push(){
     for (const [id, v] of Object.entries(queue().offers)) {
       const o = a.offers().find(x => x.id === id);
       const r = v === 'del' ? await api('deleteOffer', {id, ...who})
-        : o ? await api('saveOffer', {agentId:ME().id, ...who, offer:o, summary:{name:offerName(o), total:offerTotal(o), units:o.items.map(x => x.key).join(', ')}}) : {ok:true};
+        : o ? await api('saveOffer', {agentId:ME().id, ...who, offer:a.toServer ? a.toServer(o) : o, summary:{name:offerName(o), total:offerTotal(o), units:o.items.map(x => x.key).join(', ')}}) : {ok:true};
       if (!same()) return;
       if (!r || !r.ok) {if (r && (r.error === 'auth' || r.error === 'blocked')) a.signOut(r); return}
       const q = store.get(k, null); if (q && q.offers[id] === v) {delete q.offers[id]; store.set(k, q)}
@@ -97,15 +115,16 @@ const CHN = {...Object.fromEntries(Object.entries(CH).map(([k, v]) => [k, v[0]])
 const chIcon = k => `<i class="chi ch-${CH[k] ? k : 'other'}">${CH[k] ? `<svg viewBox="0 0 24 24" aria-hidden="true">${CH[k][1]}</svg>` : ic(k === 'pdf' ? 'pdf' : 'copy')}</i>`;
 const SW = [
   ['project', 'Страница о проекте', 'Фото комплекса, описание, инфраструктура'],
-  ['plans', 'Планировки', 'План каждого юнита'],
+  ['plans', 'Планировки', W('План каждого юнита')],
+  ['real', 'Реальные фото', 'Фото построенных домов'],
   ['schedule', 'Полный график платежей', 'Все даты и суммы'],
   ['extras', 'Дополнительные расходы', 'НДС, сборы, титул, юрист']
-];
+].filter(([k]) => k !== 'real' || (cfg.sw || {}).real).map(([k, t, h]) => [k, ...((cfg.sw || {})[k] || [t, h])]).concat(cfg.more || []);
 const swRow = (k, t, h, on, own) => `<label class="sw"><span><b>${t}</b><small${own ? ' data-notr' : ''}>${h}</small></span><input type="checkbox" role="switch" data-kp="${k}"${on ? ' checked' : ''}><i aria-hidden="true"></i></label>`;
 function unitsBox(){
-  return `<div class="kus">${O().items.map(it => {const u = UK[it.key]; if (!u) return ''; const s = schedule(it.price, it.plan);
-    return `<div class="ku"><img src="${img(cover(u), 1)}" alt=""><div><b>${esc(typeOf(u).name)} ${esc(ulabel(u))}</b><small>${esc(PJ[u.pid].name)}</small><small><span class="nw">${money(s.total)}</span> · <span class="nw">взнос ${money(s.downTotal)}</span></small><a class="lnk" href="#/u/${u.pid}/${encodeURIComponent(u.id)}">Изменить рассрочку</a></div><button type="button" class="mini" data-act="kp-rm" data-key="${esc(u.key)}" title="Убрать из КП" aria-label="Убрать из КП">${ic('trash')}</button></div>`}).join('')}
-    <button type="button" class="kadd" data-act="kp-more">${ic('plus')} Добавить ещё юнит</button></div>`;
+  return `<div class="kus">${O().items.map(it => {const u = UK[it.key]; if (!u) return ''; const s = a.unitPlan ? null : schedule(it.price, it.plan);
+    return `<div class="ku"><img src="${img(cover(u), 1)}" alt=""><div><b>${esc(typeOf(u).name)} ${esc(ulabel(u))}</b><small>${esc(PJ[u.pid].name)}</small>${u.price ? '' : `<label class="kpr"><span>Цена, £</span><input type="number" min="0" step="1000" inputmode="numeric" data-kprice="${esc(u.key)}" value="${+it.price || ''}" placeholder="впишите цену"></label>`}${a.unitPlan ? a.unitPlan(it, u) : (+it.price > 0 ? `<small><span class="nw">${money(s.total)}</span> · <span class="nw">взнос ${money(s.downTotal)}</span></small>` : '') + `<a class="lnk" href="#/u/${u.pid}/${encodeURIComponent(u.id)}">Изменить рассрочку</a>`}</div><button type="button" class="mini" data-act="kp-rm" data-key="${esc(u.key)}" title="Убрать из КП" aria-label="Убрать из КП">${ic('trash')}</button></div>`}).join('')}
+    <button type="button" class="kadd" data-act="kp-more">${ic('plus')} ${W('Добавить ещё юнит')}</button></div>`;
 }
 let EDIT = false;
 function whoBox(){
@@ -113,16 +132,16 @@ function whoBox(){
   const field = (k, l, v, x = '') => `<label class="fl"><span>${l}</span><input data-kpme="${k}" value="${esc(v)}"${x}></label>`;
   const file = (cls, t) => `<label class="btn sm ${cls}"><input type="file" accept="image/*" id="logof" hidden>${ic('img')} ${t}</label>`;
   return `<div class="who" role="radiogroup" aria-label="Чей логотип и номера">
-    ${card(cfg.brand, !ag, `<span class="wh-l dk"><img src="${cfg.logo}" alt=""></span>`, 'Застройщик', 'Логотип и отдел продаж', cfg.phone)}
+    ${card(cfg.brand, !ag, `<span class="wh-l dk"><img src="${cfg.logo}" alt=""></span>`, 'Застройщик', cfg.phone ? 'Логотип и отдел продаж' : 'Логотип застройщика и ваши контакты', cfg.phone || meName())}
     ${card('agent', ag, `<span class="wh-l">${m.logo ? `<img src="${m.logo}" alt="">` : `<strong data-notr>${esc(m.agency || '')}</strong>`}</span>`, 'Моё агентство', 'Логотип агентства, без застройщика', phone() + ', ' + meName())}
   </div>
-  ${ag ? '' : `<div class="sws one">${swRow('mine', 'Добавить мои контакты', esc(meName() + ', ' + phone()), o.mine !== false, 1)}</div>`}
-  ${!ag && o.mine === false ? '' : EDIT ? `<div class="mef"><div class="two">${field('fn', 'Имя', m.fn)}${field('ln', 'Фамилия', m.ln)}</div>
+  ${ag || !cfg.phone ? '' : `<div class="sws one">${swRow('mine', 'Добавить мои контакты', esc(meName() + ', ' + phone()), o.mine !== false, 1)}</div>`}
+  ${onlyDev() ? '' : EDIT ? `<div class="mef"><div class="two">${field('fn', 'Имя', m.fn)}${field('ln', 'Фамилия', m.ln)}</div>
     <div class="two">${field('phone', 'Телефон в КП', phone(), ' inputmode="tel"')}${field('email', 'Почта', m.email || '', ' inputmode="email"')}</div>${field('agency', 'Агентство', m.agency)}
     <div class="mef-a">${file('line', m.logo ? 'Заменить логотип' : 'Загрузить логотип')}<button type="button" class="btn sm go" data-act="kp-edit">Готово</button></div></div>`
   : `<div class="mel"><button type="button" class="lnk" data-act="kp-edit">${ic('edit')} Изменить мои контакты</button>${ag && !m.logo ? file('go', 'Загрузить логотип') : ''}</div>`}`;
 }
-const langBox = () => (I18.LANGS.length > 1 ? `<div class="kplang"><span>Язык КП</span><div class="seg" data-notr>${I18.LANGS.map(([k, n]) => `<button type="button" data-act="kplang" data-l="${k}" aria-pressed="${kpLang() === k}">${n}</button>`).join('')}</div></div>` : '') + FX.box(O());
+const langBox = () => (I18.LANGS.length > 1 ? `<div class="kplang"><span>${a.setLang ? 'Язык КП и портала' : 'Язык КП'}</span><div class="seg" data-notr>${I18.LANGS.map(([k, n]) => `<button type="button" data-act="kplang" data-l="${k}" aria-pressed="${kpLang() === k}">${n}</button>`).join('')}</div></div>` : '') + FX.box(O());
 const pvBox = () => `<div class="pvb" data-pv><div class="pvb-h"><b>Так увидит клиент</b><span class="pvb-s"></span></div><button type="button" class="pvs" data-act="kp-view" aria-label="Открыть КП крупно"></button></div>`;
 
 /* ---------- the panel ---------- */
@@ -139,6 +158,8 @@ function draw(){
     <h4>Что показать клиенту</h4><div class="sws">${SW.map(([k, t, h]) => swRow(k, t, h, o.show[k])).join('')}</div>${o.show.extras && a.extras ? a.extras(o) : ''}
     <h4>Язык, валюта, комментарий</h4>${langBox()}
     <label class="fl note"><span>Комментарий для клиента, если нужен</span><textarea data-o="note" rows="3" placeholder="${esc(cfg.note || '')}">${esc(o.note)}</textarea></label>
+    ${a.fields ? a.fields(o) : ''}
+    ${a.link ? `<h4>Как отправить</h4><div class="sws one">${swRow('link', 'Ссылка вместо файла', 'Клиент откроет КП в браузере и сам скачает PDF', linkOn())}</div>` : ''}
     <button type="button" class="lnk" data-act="newkp">${ic('plus')} Начать новое КП</button></div>
     <footer><div class="ktot"><span>${units(o.items.length)}</span><b>${money(offerTotal(o))}</b></div>
     <div class="chs">${Object.keys(CH).map(k => `<button type="button" data-act="kp-send" data-ch="${k}">${chIcon(k)}<span>${CH[k][0]}</span></button>`).join('')}</div>
@@ -152,7 +173,7 @@ function draw(){
 /* «Back» on the phone closes the panel instead of leaving the page */
 const mine = () => !!(history.state && history.state.kp);
 function open(){
-  if (!O().items.length) {toast('В КП пока нет юнитов. Нажмите «В КП» на любой карточке', 4000); if (!/^#\/units/.test(location.hash)) location.hash = '#/units'; return}
+  if (!O().items.length) {toast(W('В КП пока нет юнитов. Нажмите «В КП» на любой карточке'), 4000); toCat(); return}
   const s = $('#side'); if (s) s.classList.remove('open');
   if (!mine()) history.pushState({kp:1}, '');
   ON = true; draw();
@@ -162,7 +183,7 @@ function close(leave){
   if (mine()) {if (leave) history.replaceState(null, ''); else history.back()}
 }
 addEventListener('popstate', () => {const on = mine() && !!ME() && O().items.length > 0; if (on !== ON) {ON = on; draw()}});
-const pill = () => O().items.length ? `<button type="button" class="pill" data-act="kp-open"${FX.attr(O())}><em>${O().items.length}</em><span>КП на ${money(offerTotal(O()))}</span><b>Отправить ${ic('arrow')}</b></button>` : '';
+const pill = () => O().items.length ? `<button type="button" class="pill" data-act="kp-open"${FX.attr(O())}><em>${O().items.length}</em><span>${noPrice().length ? 'Впишите цену в КП' : `КП на ${money(offerTotal(O()))}`}</span><b>Отправить ${ic('arrow')}</b></button>` : '';
 function paintPill(){const p = $('.pill'); if (p) p.outerHTML = pill()}
 /* after the portal has drawn a page */
 function after(view){
@@ -171,7 +192,7 @@ function after(view){
 }
 function refresh(){if (ON) {draw(); paintPill()} else a.redraw()}
 /* the end of the unit's calculator */
-const calcEnd = u => a.has(u.key) ? `<div class="incalc">${ic('check')}<span><b>Юнит в КП</b><small>Всё, что вы меняете в расчёте, сразу попадает в КП</small></span></div><button type="button" class="btn go wide" data-act="kp-open">К отправке КП ${ic('arrow')}</button>`
+const calcEnd = u => a.has(u.key) ? `<div class="incalc">${ic('check')}<span><b>${W('Юнит в КП')}</b><small>Всё, что вы меняете в расчёте, сразу попадает в КП</small></span></div><button type="button" class="btn go wide" data-act="kp-open">К отправке КП ${ic('arrow')}</button>`
   : `<button type="button" class="btn go wide" data-act="addcalc" data-key="${esc(u.key)}">${ic('plus')} Добавить в КП</button>`;
 /* «Мои КП»: where and when the offer went. A downloaded PDF or a copied text is shown only when there is nothing else */
 function sentLine(o){
@@ -188,24 +209,28 @@ function add(k, calc){
 }
 
 /* ---------- live PDF ---------- */
-let PV = {sig:'', thumbs:[], pages:[], blob:null, run:0, id:0, busy:false, wait:[]};
-const pvSig = () => {const o = O(), m = ME(); return JSON.stringify([o.id, o.items, o.brand, o.lang, o.cur, o.fx, o.show, o.mine, o.note, o.tfirst, o.lawyer, today(), m.fn, m.ln, m.agency, m.role, m.logo, m.email, m.web, m.city, phone()])};
+let PV = {sig:'', thumbs:[], pages:[], blob:null, run:0, id:0, busy:false, np:false, wait:[]};
+const pvSig = () => {const o = O(), m = ME(); return JSON.stringify([o.id, o.items, o.brand, o.lang, o.cur, o.fx, o.show, o.mine, o.note, o.tfirst, o.lawyer, a.sig ? a.sig(o) : '', today(), m.fn, m.ln, m.agency, m.role, m.logo, m.email, m.web, m.city, phone()])};
 const url = b => URL.createObjectURL(b);
 function pvPaint(){
   $$('[data-pv]').forEach(b => {
     const n = PV.thumbs.length, s = $('.pvs', b); b.classList.toggle('busy', PV.busy);
     $('.pvb-s', b).textContent = PV.busy ? 'Обновляю…' : n ? n + ' ' + plural(n, 'страница', 'страницы', 'страниц') : PV.err ? 'Не удалось собрать PDF' : '';
     if (s._run === PV.run) return; const x = s.scrollLeft; s._run = PV.run;
-    s.innerHTML = PV.thumbs.map(u => `<img src="${u}" alt="">`).join('') || (PV.err ? '' : '<span class="spin"></span>'); s.scrollLeft = x;
+    s.innerHTML = PV.thumbs.map(u => `<img src="${u}" alt="">`).join('') || (PV.np ? '<span class="pv-no">Впишите цену, и здесь появится КП</span>' : PV.err ? '' : '<span class="spin"></span>'); s.scrollLeft = x;
   });
 }
 function pvKick(ms = 260){
   if (!O().items.length || (!ON && !PV.wait.length)) return;
+  if (noPrice().length) {clearTimeout(PV.t); PV.id++; if (!PV.np) Object.assign(PV, {np:true, sig:'', thumbs:[], pages:[], blob:null, err:null, busy:false, run:PV.run + 1}); return pvPaint()}
+  if (PV.np) {PV.np = false; PV.run++}
   if (pvSig() === PV.sig) return pvPaint();
   PV.busy = true; PV.id++; pvPaint(); clearTimeout(PV.t); PV.t = setTimeout(pvMake, ms + (O().items.length > 4 ? 500 : 0));
 }
 async function pvMake(){
   if (!ME()) return;
+  /* the last unit was removed, or its price, while the PDF was waiting its turn */
+  if (!O().items.length || noPrice().length) {PV.busy = false; PV.wait.splice(0).forEach(f => f()); return pvPaint()}
   const sig = pvSig(), id = ++PV.id;
   try {
     const r = await cfg.pdf.make(clone(O()), contact(), a.pdfCtx()); if (id !== PV.id) return;
@@ -216,7 +241,7 @@ async function pvMake(){
 }
 /* the finished PDF of the offer as it is now */
 async function ready(){
-  while (PV.sig !== pvSig()) {await new Promise(f => {PV.wait.push(f); clearTimeout(PV.t); PV.busy = true; PV.id++; pvPaint(); PV.t = setTimeout(pvMake, 0)}); if (PV.err) throw PV.err; if (!ME()) throw new Error('signed out')}
+  while (PV.sig !== pvSig()) {await new Promise(f => {PV.wait.push(f); clearTimeout(PV.t); PV.busy = true; PV.id++; pvPaint(); PV.t = setTimeout(pvMake, 0)}); if (PV.err) throw PV.err; if (!ME() || !O().items.length || noPrice().length) throw new Error('nothing to send')}
   return new File([PV.blob], a.fname(), {type:'application/pdf'});
 }
 const readyNow = () => PV.blob && PV.sig === pvSig() ? new File([PV.blob], a.fname(), {type:'application/pdf'}) : null;
@@ -232,18 +257,23 @@ const canShare = f => {try {return !!(navigator.share && navigator.canShare && n
 const plain = t => t.replace(/\*/g, '');
 const subject = () => I18.tr('Коммерческое предложение', kpLang()) + ': ' + offerName(O());
 const wapp = () => 'https://wa.me/' + (contact() ? phone() : cfg.phone).replace(/\D/g, '');
-/* where a site can only open the app with the text: the file is attached by hand */
+/* where a site can only open the app with the text: the file is attached by hand. A portal may have its own addresses (a.links) and a link to the installed app (a.apps) */
 const LINK = {
   whatsapp:t => 'https://wa.me/?text=' + encodeURIComponent(t),
   telegram:t => 'https://t.me/share/url?url=' + encodeURIComponent(wapp()) + '&text=' + encodeURIComponent(plain(t)),
   viber:t => 'viber://forward?text=' + encodeURIComponent(plain(t)),
-  email:t => 'https://mail.google.com/mail/?view=cm&fs=1&su=' + encodeURIComponent(subject()) + '&body=' + encodeURIComponent(plain(t))
+  email:t => 'https://mail.google.com/mail/?view=cm&fs=1&su=' + encodeURIComponent(subject()) + '&body=' + encodeURIComponent(plain(t)),
+  ...a.links
 };
+const appLink = (ch, t) => !isTouch() && a.apps && a.apps[ch] ? `<a class="lnk" href="${esc(a.apps[ch](t, SEND.url))}" data-act="kp-link">Открыть приложение ${CH[ch][0]}</a>` : '';
+/* the message of the open «send» window */
+const msg = () => {const t = SEND && SEND.url ? a.waText({link:SEND.url}) : a.waText(); return SEND && SEND.ch === 'email' ? plain(t) : t};
 const copy = async t => {try {await navigator.clipboard.writeText(t); return true} catch (e) {return false}};
 /* the phone's own «Share» menu, or steps with a link */
 const menu = () => SEND && !SEND.links && (SEND.file ? canShare(SEND.file) : !!navigator.canShare) && (isTouch() || SEND.ch === 'other');
 async function send(ch){
-  if (!O().items.length) return;
+  if (!O().items.length || priceless()) return;
+  if (linkOn()) return sendLink(ch);
   const S = SEND = {ch, file:readyNow()};
   if (S.file && isTouch() && canShare(S.file)) return share();
   dialog();
@@ -252,11 +282,19 @@ async function send(ch){
   if (!menu()) {S.got = true; a.download(S.file)}
   dialog();
 }
+async function sendLink(ch){
+  const S = SEND = {ch, web:1}; dialog();
+  try {S.url = await a.link(clone(O()))} catch (e) {console.error(e)}
+  if (SEND !== S) return;
+  if (S.url) return dialog();
+  dlgClose(); toast('Не удалось сделать ссылку. Проверьте интернет или отправьте PDF файлом', 5000);
+}
 async function share(){
-  const S = SEND; if (!S || !S.file || S.busy) return; S.busy = true;
-  try {await navigator.share({files:[S.file], text:S.ch === 'email' ? plain(a.waText()) : a.waText(), ...(S.ch === 'email' ? {title:subject()} : {})})}
+  const S = SEND; if (!S || !(S.file || S.url) || S.busy) return; S.busy = true;
+  try {await navigator.share({...(S.url ? {} : {files:[S.file]}), text:msg(), ...(S.ch === 'email' ? {title:subject()} : {})})}
   catch (e) {
     S.busy = false;
+    if (S.url) {if (!e || e.name !== 'AbortError') S.links = true; return dialog()}
     if (e && e.name === 'AbortError') {if ($('.sndd[open]')) {S.msg = 'Отправка отменена'; dialog()} else {SEND = null; toast('Отправка отменена')} return}
     /* the tap was too long ago: ask for one more; otherwise the menu does not work here and the links remain */
     if (e && e.name === 'NotAllowedError' && !S.again) S.again = true; else {S.links = true; S.got = true; a.download(S.file)}
@@ -266,25 +304,32 @@ async function share(){
 }
 function opened(){const S = SEND; if (S && !S.at) setTimeout(() => {if (SEND === S) {S.at = log(S.ch); dialog()}}, 500)}
 function dialog(){
-  const S = SEND, ch = S.ch, n = CH[ch][0], t = a.waText();
+  const S = SEND, ch = S.ch, n = CH[ch][0], t = msg(), app = ch === 'email' ? 'Gmail' : n;
   const file = `<div class="snd-f">${ic('pdf')}<span><b data-notr>${esc(a.fname())}</b><small>${S.file ? (S.file.size / 1048576).toFixed(1).replace('.', ',') + ' МБ' : 'Собираю PDF…'}</small></span>${S.file ? '' : '<i class="spin s"></i>'}</div>`;
-  const text = `<details class="snd-t"><summary>Текст сообщения</summary><pre data-notr>${esc(ch === 'email' ? plain(t) : t)}</pre></details><button type="button" class="lnk" data-act="kp-text">${ic('copy')} <span>Скопировать текст</span></button>`;
+  const text = `<details class="snd-t"><summary>Текст сообщения</summary><pre data-notr>${esc(t)}</pre></details><button type="button" class="lnk" data-act="kp-text">${ic('copy')} <span>Скопировать текст</span></button>`;
   const dis = S.file ? '' : ' disabled', put = h => showDlg(`<div class="snd">${h}</div>`, 'sndd');
-  if (S.at) return put(`<div class="snd-ok">${ic('check')}</div><h3>${S.links || S.got ? 'Осталось прикрепить PDF' : 'Готово'}</h3>
-    ${S.links || S.got ? `${file}<p>${isTouch() ? 'PDF лежит в «Загрузках». Прикрепите его к сообщению клиенту.' : 'PDF лежит в «Загрузках». Перетащите его в чат или письмо клиенту.'}</p>` : `<p>Если в чат ушёл только PDF, скопируйте текст и вставьте его следом.</p>`}
+  const mail = ch === 'email' ? `<a class="lnk" href="mailto:?subject=${encodeURIComponent(subject())}&body=${encodeURIComponent(t)}" data-act="kp-link">Открыть другую почту</a>` : '';
+  if (S.at) return put(`<div class="snd-ok">${ic('check')}</div><h3>${!S.web && (S.links || S.got) ? 'Осталось прикрепить PDF' : 'Готово'}</h3>
+    ${S.web ? '<p>Клиент откроет КП по ссылке и сам скачает PDF.</p>' : S.links || S.got ? `${file}<p>${isTouch() ? 'PDF лежит в «Загрузках». Прикрепите его к сообщению клиенту.' : 'PDF лежит в «Загрузках». Перетащите его в чат или письмо клиенту.'}</p>` : `<p>Если в чат ушёл только PDF, скопируйте текст и вставьте его следом.</p>`}
     ${text}<p class="snd-n"><span>Отправка записана</span>: <span>${CHN[ch]}</span>, <span data-notr>${fdt(S.at)}</span></p>
     <div class="snd-a"><button type="button" class="btn go" data-act="newkp">${ic('plus')} Новое КП</button><button type="button" class="btn line" data-act="dclose">Остаться в этом КП</button></div>`);
+  if (S.web) return put(`<h3>${ch === 'other' ? 'Отправить КП' : 'Отправить: ' + n}</h3>${!S.url ? '<div class="snd-f"><i class="spin s"></i><span><b>Готовлю ссылку…</b></span></div>' : `<p>Клиент откроет КП в браузере и сам скачает PDF. Приложение и регистрация ему не нужны.</p>
+    ${ch !== 'other' ? `<a class="btn go wide big" href="${esc(LINK[ch](t, S.url))}"${ch === 'viber' ? '' : ' target="_blank" rel="noopener"'} data-act="kp-link">${chIcon(ch)} Открыть ${app}</a>${mail}${appLink(ch, t)}`
+      : navigator.share && !S.links ? `<button type="button" class="btn go wide big" data-act="kp-share">${chIcon(ch)} Выбрать приложение</button>`
+      : `<button type="button" class="btn go wide big" data-act="kp-textgo">${ic('copy')} <span>Скопировать текст со ссылкой</span></button>`}
+    <div class="snd-u"><a class="lnk" href="${esc(S.url)}" target="_blank" rel="noopener">${ic('eye')} <span>Как увидит клиент</span></a><button type="button" class="lnk" data-act="kp-url">${ic('copy')} <span>Скопировать ссылку</span></button></div>${text}`}`);
   if (menu()) return put(`<h3>${ch === 'other' ? 'Отправить КП' : 'Отправить: ' + n}</h3>${file}
     <button type="button" class="btn go wide big" data-act="kp-share"${dis}>${chIcon(ch)} ${ch === 'other' ? 'Выбрать приложение' : 'Отправить'}</button>
     <p>${ch === 'other' ? 'Откроется меню «Поделиться». PDF и текст уже прикреплены, выберите приложение и клиента.' : `Откроется меню «Поделиться». PDF и текст уже прикреплены, выберите ${ch === 'email' ? 'почту' : n} и клиента.`}</p>${S.msg ? `<p class="snd-m">${S.msg}</p>` : ''}`);
-  const app = ch === 'email' ? 'Gmail' : n, step = (i, h, b) => `<li><i>${i}</i><div><b>${h}</b>${b}</div></li>`;
+  const step = (i, h, b) => `<li><i>${i}</i><div><b>${h}</b>${b}</div></li>`;
   put(`<h3>${ch === 'other' ? 'Отправить через другое приложение' : 'Отправить: ' + n}</h3><ol class="snd-l">
     ${step(1, S.file ? 'PDF скачан' : 'PDF скачается сам', file + (S.file ? `<button type="button" class="lnk" data-act="kp-again">Скачать ещё раз</button>` : ''))}
     ${ch === 'other' ? step(2, 'Скопируйте текст и откройте нужное приложение', `<button type="button" class="btn go" data-act="kp-textgo"${dis}>${ic('copy')} Скопировать текст</button>`)
-      : step(2, ch === 'viber' ? 'Откройте Viber и выберите клиента' : `Откройте ${app}, текст уже вставлен`, `<a class="btn go" href="${esc(LINK[ch](t))}"${ch === 'viber' ? '' : ' target="_blank" rel="noopener"'} data-act="kp-link">${chIcon(ch)} Открыть ${app}</a>${ch === 'email' ? `<a class="lnk" href="mailto:?subject=${encodeURIComponent(subject())}&body=${encodeURIComponent(plain(t))}" data-act="kp-link">Открыть другую почту</a>` : ch === 'viber' ? '<small>Текст скопируется сам. Если он вставился не весь, вставьте его в чат ещё раз.</small>' : ''}`)}
+      : step(2, ch === 'viber' ? 'Откройте Viber и выберите клиента' : `Откройте ${app}, текст уже вставлен`, `<a class="btn go" href="${esc(LINK[ch](t))}"${ch === 'viber' ? '' : ' target="_blank" rel="noopener"'} data-act="kp-link">${chIcon(ch)} Открыть ${app}</a>${ch === 'email' ? mail : ch === 'viber' ? '<small>Текст скопируется сам. Если он вставился не весь, вставьте его в чат ещё раз.</small>' : appLink(ch, t)}`)}
     ${step(3, isTouch() ? 'Прикрепите PDF из «Загрузок»' : ch === 'email' ? 'Прикрепите PDF к письму' : 'Перетащите PDF в чат клиента', '')}</ol>${ch === 'other' ? '' : text}`);
 }
 async function pdfOnly(){
+  if (priceless()) return;
   toast('Собираю PDF…', 20000);
   try {const f = readyNow() || await ready(); if (await a.download(f)) {log('pdf'); refresh(); toast('PDF скачан')} else toast('Скачивание отменено')}
   catch (e) {toast('Не удалось собрать PDF. Попробуйте ещё раз', 5000)}
@@ -293,7 +338,7 @@ async function pdfOnly(){
 /* ---------- the register for the manager ---------- */
 let RG = {d:30, p:'all', q:'', n:40, m:12};
 const list = s => String(s || '').split(/,\s*/).filter(Boolean);
-const pids = r => [...new Set(list(r.units).map(k => k.split(':')[0]))].filter(p => PJ[p]);
+const pids = r => [...new Set(list(r.units).map(k => UK[k] ? UK[k].pid : k.split(':')[0]))].filter(p => PJ[p]);
 const count = (rows, f) => {const m = {}; rows.forEach(r => [].concat(f(r)).forEach(k => m[k] = (m[k] || 0) + 1)); return Object.entries(m).sort((x, y) => y[1] - x[1])};
 const ago = at => {const t = Date.parse(at); if (!t) return '—'; const d = Math.floor((new Date().setHours(0, 0, 0, 0) - new Date(t).setHours(0, 0, 0, 0)) / 864e5); return d <= 0 ? 'сегодня' : d === 1 ? 'вчера' : d + ' ' + plural(d, 'день', 'дня', 'дней') + ' назад'};
 function regRows(d){
@@ -316,7 +361,7 @@ function regView(d){
   const hit = r => !q || [r.agent, r.name, r.agency, r.phone].join(' ').toLowerCase().includes(q), log = rows.filter(hit), who = ag.filter(hit);
   return `<div class="regv"><div class="adm-bar"><div class="seg sm">${[[7, '7 дней'], [30, '30 дней'], [90, '90 дней'], [0, 'Всё время']].map(([v, n]) => `<button type="button" data-act="kp-reg" data-k="d" data-v="${v}" aria-pressed="${RG.d === v}">${n}</button>`).join('')}</div>
     ${D.projects.length > 1 ? `<label class="sel"><span>Проект</span><select data-kpreg="p"><option value="all">Все проекты</option>${D.projects.map(p => `<option value="${p.id}"${RG.p === p.id ? ' selected' : ''}>${esc(p.short || p.name)}</option>`).join('')}</select></label>` : ''}
-    <label class="srch">${ic('eye')}<input type="search" data-kpreg="q" placeholder="Поиск: агент, агентство, юнит" value="${esc(RG.q)}"></label></div>
+    <label class="srch">${ic('eye')}<input type="search" data-kpreg="q" placeholder="${W('Поиск: агент, агентство, юнит')}" value="${esc(RG.q)}"></label></div>
   <div class="adm-k"><div><b>${sends.length}</b><span>КП отправлено</span>${rows.length > sends.length ? `<small>ещё ${rows.length - sends.length} раз скачали PDF или скопировали текст</small>` : ''}</div><div><b>${act.length} из ${Math.max(act.length, (d.agents || []).length)}</b><span>агентов работали с КП</span></div><div><b>${ch[0] ? CHN[ch[0][0]] || esc(ch[0][0]) : '—'}</b><span>чаще всего</span></div><div><b>${pj[0] ? esc(PJ[pj[0][0]].short || PJ[pj[0][0]].name) : '—'}</b><span>самый популярный проект</span></div></div>
   <div class="reg-h"><h3>Кто пользуется</h3><button type="button" class="btn sm line" data-act="kp-report">${ic('copy')} Скопировать отчёт для застройщика</button></div>
   <div class="ract">${who.slice(0, RG.m).map(x => {const old = x.last && Date.now() - Date.parse(x.last) > 14 * 864e5; return `<div><span><b data-notr>${esc(x.name)}</b><small data-notr>${esc(x.agency)}</small></span><strong>${x.n} КП${x.m ? `<small>+ ${x.m} PDF и текст</small>` : ''}</strong><em${old ? ' class="old"' : ''}><span>${old ? 'затих' : 'был на портале'}</span> <span>${ago(x.last)}</span></em></div>`}).join('') || '<p class="muted">Никого не нашлось.</p>'}</div>
@@ -337,25 +382,26 @@ const table = d => [['Дата', 'Агент', 'Агентство', 'Телеф
 function click(act, t, e){
   if (act === 'add') {add(t.dataset.key); return true}
   if (act === 'addcalc') {add(t.dataset.key, 1); return true}
-  if (act === 'newkp') {if (O().items.length) touch(); a.setOffer(fresh()); a.saveDraft(); dlgClose(); close(true); toast('Начато новое КП: выберите юнит'); if (/^#\/units/.test(location.hash)) a.redraw(); else location.hash = '#/units'; return true}
+  if (act === 'newkp') {if (O().items.length) touch(); a.setOffer(fresh()); a.saveDraft(); dlgClose(); close(true); toast(W('Начато новое КП: выберите юнит')); if (inCat()) a.redraw(); else toCat(); return true}
   if (act === 'open') {const o = a.offers().find(x => x.id === t.dataset.id); if (o) {a.setOffer({...clone(o), reopen:1}); a.saveDraft(); a.badge(); open()} return true}
   if (act === 'dup') {const o = a.offers().find(x => x.id === t.dataset.id); if (o) {const c = {...clone(o), id:a.blank().id, title:'', status:'draft', created:today()}; delete c.sent; delete c.reopen; a.setOffer(c); touch(); open(); a.redraw()} return true}
-  if (act === 'kplang') {O().lang = t.dataset.l; touch(); refresh(); return true}
+  if (act === 'kplang') {const l = t.dataset.l; if (a.setLang && l === kpLang()) return true; O().lang = l; touch(); if (a.setLang) a.setLang(l); else refresh(); return true}
   if (!/^kp-/.test(act)) return false;
   if (act === 'kp-open') {e.preventDefault(); open()}
   else if (act === 'kp-close') close();
-  else if (act === 'kp-more') {close(true); if (!/^#\/units/.test(location.hash)) location.hash = '#/units'}
+  else if (act === 'kp-more') {close(true); toCat()}
   else if (act === 'kp-rm') {a.setItems(O().items.filter(i => i.key !== t.dataset.key)); const last = !O().items.length; touch(); if (last) close(); a.redraw()}
   else if (act === 'kp-brand') {O().brand = t.dataset.v; touch(); draw()}
   else if (act === 'kp-edit') {EDIT = !EDIT; draw(); if (EDIT) $('[data-kpme]', BOX).focus()}
   else if (act === 'kp-view') view();
   else if (act === 'kp-send') send(t.dataset.ch);
   else if (act === 'kp-share') share();
-  else if (act === 'kp-link') {if (SEND && SEND.ch === 'viber') copy(plain(a.waText())); opened()}
+  else if (act === 'kp-link') {if (SEND && SEND.ch === 'viber') copy(plain(msg())); opened()}
   else if (act === 'kp-again') {if (SEND && SEND.file) a.download(SEND.file)}
-  else if (act === 'kp-text' || act === 'kp-textgo') copy(SEND && SEND.ch === 'email' ? plain(a.waText()) : a.waText()).then(ok => {if (act === 'kp-textgo' && ok) return opened(); const s = $('span', t) || t; s.textContent = ok ? 'Текст скопирован' : 'Не удалось скопировать'});
+  else if (act === 'kp-url') copy(SEND.url).then(ok => $('span', t).textContent = ok ? 'Ссылка скопирована' : 'Не удалось скопировать');
+  else if (act === 'kp-text' || act === 'kp-textgo') copy(msg()).then(ok => {if (act === 'kp-textgo' && ok) return opened(); const s = $('span', t) || t; s.textContent = ok ? 'Текст скопирован' : 'Не удалось скопировать'});
   else if (act === 'kp-pdf') pdfOnly();
-  else if (act === 'kp-copy') copy(a.waText()).then(ok => {if (ok) {log('copy'); refresh()} toast(ok ? 'Текст скопирован' : 'Не удалось скопировать')});
+  else if (act === 'kp-copy') {if (!priceless()) copy(a.waText()).then(ok => {if (ok) {log('copy'); refresh()} toast(ok ? 'Текст скопирован' : 'Не удалось скопировать')})}
   else if (act === 'kp-reg') {RG[t.dataset.k] = +t.dataset.v; if (t.dataset.k === 'd') RG.n = 40; a.redraw()}
   else if (act === 'kp-report') copy(report(a.admin())).then(ok => toast(ok ? 'Отчёт скопирован' : 'Не удалось скопировать'));
   else if (act === 'kp-table') copy(table(a.admin())).then(ok => toast(ok ? 'Таблица скопирована — вставьте в Excel или Google Таблицу' : 'Не удалось скопировать'));
@@ -363,8 +409,10 @@ function click(act, t, e){
 }
 function change(el){
   const k = el.dataset.kp;
+  if (k === 'link') {store.set(key('kp-prefs'), {...prefs(), link:el.checked}); return true}
   if (k === 'mine') {O().mine = el.checked; touch(); setTimeout(draw, 230); return true}
   if (k) {O().show[k] = el.checked; touch(); if (k === 'extras' && a.extras) setTimeout(draw, 230); else pvKick(120); return true}
+  if (el.dataset.kprice) {const it = O().items.find(i => i.key === el.dataset.kprice); if (it) {it.price = Math.max(0, Math.round(+el.value || 0)); touch(); refresh(); a.redraw()} return true}
   if (el.dataset.kpme) {
     const f = el.dataset.kpme, v = el.value.trim();
     if (f === 'phone') {store.set(key('kp-prefs'), {...prefs(), phone:v.replace(/\D/g, '').length > 8 && v !== ME().phone ? v : ''}); if (!prefs().phone) el.value = ME().phone}
