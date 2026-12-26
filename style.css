@@ -535,7 +535,7 @@ table.adm-t .nw{white-space:nowrap}
 table.adm-t tr.blk td{opacity:.5}
 .ast{border:1px solid #DADDD6;border-radius:8px;padding:6px 8px;font-weight:600;background:#fff}
 .ast.st-a{color:var(--ok)}.ast.st-r{color:var(--warn)}.ast.st-s{color:#777}
-@media (max-width:640px){.adm-k{grid-template-columns:1fr 1fr}.adm-top nav{order:3;width:100%;justify-content:space-between}.adm-top nav button{padding:8px;font-size:13px}}
+@media (max-width:640px){.adm-k{grid-template-columns:1fr 1fr}.adm-top .wrap{gap:12px 10px}.adm-top .adm-r{gap:6px}.adm-top nav{order:3;width:100%;justify-content:space-between;overflow-x:auto;scrollbar-width:none}.adm-top nav button{padding:8px 7px;font-size:13px;flex:none}}
 .ast.st-n{color:var(--goldd)}
 body{font-variant-numeric:lining-nums}
 

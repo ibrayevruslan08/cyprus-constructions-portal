@@ -3,7 +3,7 @@
 const {chromium} = require('playwright'); const fs = require('fs'), path = require('path');
 const B = process.env.BASE || 'http://localhost:8766/', API = process.env.API || 'http://localhost:8791/', OUT = process.env.OUT || '/tmp/shots';
 fs.mkdirSync(OUT, {recursive:true});
-const ADMIN = (fs.readFileSync(path.join(__dirname, '..', 'backend', 'Code.gs'), 'utf8').match(/ADMIN_PASSWORD = '([^']*)'/) || [])[1];
+const GS = fs.readFileSync(path.join(__dirname, '..', 'backend', 'Code.gs'), 'utf8'), ADMIN = /function adminPass_/.test(GS) ? 'mock-admin-pass' : GS.match(/ADMIN_PASSWORD = '([^']*)'/)[1];
 const data = fs.readFileSync(path.join(__dirname, '..', 'data.js'), 'utf8').replace(/api: *'[^']*'/, "api: '" + API + "'");
 const GSI = `window.google = {accounts:{id:{initialize(c){window.__gsi = c}, renderButton(el, o){el.innerHTML = ''; const b = document.createElement('button'); b.type = 'button'; b.className = 'fakeg'; b.style.width = o.width + 'px'; b.textContent = 'Google ' + o.locale; b.onclick = async () => window.__gsi.callback({credential:await (await fetch('${API}idtoken?' + new URLSearchParams(window.__who))).text()}); el.append(b)}}}}`;
 (async () => {
@@ -26,7 +26,7 @@ const GSI = `window.google = {accounts:{id:{initialize(c){window.__gsi = c}, ren
   await A.fill('[name=phone]', '8 701 555 44 33'); await submit(A); ok((await A.textContent('#autherr')).includes('агентство'), 'agency required');
   await A.fill('[name=agency]', 'Hub'); await submit(A); ok(await wait(A), 'account created through Google');
   ok(await A.evaluate(() => {const m = JSON.parse(localStorage.getItem('cc-me')); return m.phone === '+77015554433' && m.email === 'aliya@gmail.com'}), 'phone and email in the profile');
-  await A.goto(B + '#/u/al/1-A1-6'); await A.click('[data-act=addcalc]'); await A.waitForSelector('.pill, #drw.on .drw'); await A.waitForTimeout(3000); // saved by itself
+  await A.goto(B + '#/u/' + await A.evaluate(() => {const l = Object.values(window[Object.keys(window).find(k => /^[A-Z]+APP$/.test(k))].UK).filter(u => u.st === 'a'), u = l.find(u => u.price) || l[0]; return u.pid + '/' + encodeURIComponent(u.id)})); await A.click('[data-act=addcalc]'); await A.waitForSelector('.pill, #drw.on .drw'); await A.waitForTimeout(3000); // saved by itself
 
   // another device, one press
   const A2 = await mk(aliya); await open(A2); await A2.click('.fakeg'); ok(await wait(A2), 'another device: in with one press'); await A2.goto(B + '#/offers'); await A2.waitForTimeout(400); ok((await A2.$$('.oc')).length === 1, 'the offers came along');
@@ -65,7 +65,7 @@ const GSI = `window.google = {accounts:{id:{initialize(c){window.__gsi = c}, ren
 
   // languages
   for (const L of ['en', 'tr', 'pl', 'de']) {
-    const p = await mk({sub:'9' + L, email:L + '@gmail.com', given_name:'Ann', family_name:'B'}, {lang:L, w:390}); await open(p); await p.waitForSelector('.fakeg'); const cyr = () => p.evaluate(() => (document.querySelector('#dlg').innerText.match(/[А-Яа-яЁё]+/g) || []).join(' '));
+    const p = await mk({sub:'9' + L, email:L + '@gmail.com', given_name:'Ann', family_name:'B'}, {lang:L, w:390}); await open(p); await p.waitForSelector('.fakeg'); const cyr = () => p.evaluate(() => (document.querySelector('#dlg').innerText.replace(/Русский/g, '').match(/[А-Яа-яЁё]+/g) || []).join(' '));
     const l1 = await cyr(); await p.click('.fakeg'); await p.waitForSelector('[data-mode=greg]'); const l2 = await cyr(); await p.click('[data-act=gstep]'); await p.waitForSelector('[data-mode=glink]'); const l3 = await cyr();
     ok(!l1 && !l2 && !l3 && (await p.evaluate(() => document.documentElement.scrollWidth)) <= 392, L + ': translated, fits the phone ' + l1 + l2 + l3); await p.screenshot({path:OUT + '/g-' + L + '.png'}); await p.context().close();
   }

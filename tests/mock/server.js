@@ -10,7 +10,7 @@ function idToken(q){
   const t = b64u(JSON.stringify({alg:q.get('alg') || 'RS256', kid:'k1', typ:'JWT'})) + '.' + b64u(JSON.stringify(c));
   return t + '.' + crypto.sign('RSA-SHA256', Buffer.from(t), (q.get('bad') ? WRONG : KEY).privateKey).toString('base64url');
 }
-const cache = {};
+const cache = {}, PROPS = {ADMIN_PASSWORD:process.env.MOCK_ADMIN || 'mock-admin-pass'};
 class Range {constructor(sh, r, c, h, w){Object.assign(this, {sh, r, c, h, w})} setValues(v){v.forEach((row, i) => {this.sh.rows[this.r - 1 + i] = this.sh.rows[this.r - 1 + i] || []; row.forEach((x, j) => this.sh.rows[this.r - 1 + i][this.c - 1 + j] = x)}); return this} getValues(){return Array.from({length:this.h}, (_, i) => Array.from({length:this.w}, (_, j) => (this.sh.rows[this.r - 1 + i] || [])[this.c - 1 + j] ?? ''))} setFontWeight(){return this} setBackground(){return this} setFontColor(){return this}}
 class Sheet {constructor(){this.rows = []} appendRow(r){this.rows.push([...r])} setFrozenRows(){} getLastRow(){return this.rows.length} getRange(r, c, h, w){return new Range(this, r, c, h, w)} getDataRange(){return {getValues: () => this.rows.map(r => [...r])}} deleteRow(n){this.rows.splice(n - 1, 1)}}
 const ctx = {
@@ -21,9 +21,9 @@ const ctx = {
     computeDigest:(a, t) => signed(crypto.createHash(a).update(t).digest()), newBlob:b => ({getDataAsString:() => Buffer.from(b).toString('utf8')})},
   CacheService:{getScriptCache:() => ({get:k => cache[k] || null, put:(k, v) => {cache[k] = v}})},
   UrlFetchApp:{fetch:u => {if (u !== 'https://www.googleapis.com/oauth2/v3/certs') throw new Error('unexpected ' + u); certsAsked++; return {getContentText:() => JSON.stringify({keys:[{...WRONG.publicKey.export({format:'jwk'}), kid:'k0', alg:'RS256', use:'sig'}, {...KEY.publicKey.export({format:'jwk'}), kid:'k1', alg:'RS256', use:'sig'}]})}}},
-  Logger:{log:t => console.log(t)}, PropertiesService:{getScriptProperties:() => ({getProperty:() => null})}
+  Logger:{log:t => console.log(t)}, PropertiesService:{getScriptProperties:() => ({getProperty:k => PROPS[k] || null, setProperty:(k, v) => {PROPS[k] = v}})}
 };
-const src = fs.readFileSync(process.argv[2], 'utf8').replace("GOOGLE_CLIENT_ID = ''", "GOOGLE_CLIENT_ID = '" + (process.env.GOOGLE_CLIENT_ID || '') + "'");
+const src = fs.readFileSync(process.argv[2], 'utf8').replace(/GOOGLE_CLIENT_ID = '[^']*'/, "GOOGLE_CLIENT_ID = '" + (process.env.GOOGLE_CLIENT_ID || '') + "'");
 const fn = new Function(...Object.keys(ctx), src + '\nreturn {doPost, doGet, setup};');
 const {doPost, doGet, setup} = fn(...Object.values(ctx));
 http.createServer((req, res) => {
@@ -33,7 +33,7 @@ http.createServer((req, res) => {
   if (req.url.startsWith('/idtoken')) {res.writeHead(200, h); return res.end(idToken(new URL(req.url, 'http://x').searchParams))}
   if (req.url.startsWith('/setup')) {setup(); res.writeHead(200, h); return res.end(JSON.stringify({certsAsked}))}
   let b = ''; req.on('data', d => b += d); req.on('end', () => {
-    const out = req.method === 'POST' ? doPost({postData:{contents:b}}) : doGet({parameter:{}});
+    const out = req.method === 'POST' ? doPost({postData:{contents:b}}) : doGet({parameter:Object.fromEntries(new URL(req.url, 'http://x').searchParams)});
     res.writeHead(200, h); res.end(out.t);
   });
 }).listen(+process.argv[3] || 8790, () => console.log('mock up'));

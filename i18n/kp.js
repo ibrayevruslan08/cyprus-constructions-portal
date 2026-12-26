@@ -1,11 +1,12 @@
 /* Texts of the КП panel (kp.js) and of the register: [Russian, English, Turkish, Polish, German].
    The same file is used by every developer portal and is loaded after its dictionary. */
-(window.CCD = window.CCD || []).push(
+(window.ISD || (window.CCD = window.CCD || [])).push(
 ["КП готово", "Offer is ready", "Teklif hazır", "Oferta gotowa", "Angebot ist fertig"],
 ["Сохраняется само", "Saves itself", "Otomatik kaydedilir", "Zapisuje się samo", "Speichert automatisch"],
 ["Открыть КП", "Open the offer", "Teklifi aç", "Otwórz ofertę", "Angebot öffnen"],
 ["в текущем КП", "in the current offer", "mevcut teklifte", "w bieżącej ofercie", "im aktuellen Angebot"],
 ["Изменить рассрочку", "Change the payment plan", "Ödeme planını değiştir", "Zmień plan rat", "Ratenplan ändern"],
+["{0} из {1}", "{0} of {1}", "{0}/{1}", "{0} z {1}", "{0} von {1}"],
 ["Добавить ещё юнит", "Add another unit", "Bir konut daha ekle", "Dodaj kolejny lokal", "Weitere Einheit hinzufügen"],
 ["Чей логотип и номера", "Whose logo and phone numbers", "Kimin logosu ve telefonları", "Czyje logo i telefony", "Wessen Logo und Telefonnummern"],
 ["Застройщик", "Developer", "Geliştirici", "Deweloper", "Bauträger"],
@@ -81,6 +82,19 @@
 ["Заполните имя и агентство", "Fill in your name and agency", "Adınızı ve acentenizi girin", "Podaj imię i agencję", "Name und Agentur eintragen"],
 ["СВЯЖИТЕСЬ С НАМИ", "CONTACT US", "BİZE ULAŞIN", "SKONTAKTUJ SIĘ Z NAMI", "KONTAKTIEREN SIE UNS"],
 ["Покажем объекты вживую или по видео", "We will show you the properties in person or by video", "Konutları yerinde veya görüntülü gösterelim", "Pokażemy nieruchomości na miejscu lub przez wideo", "Wir zeigen die Objekte vor Ort oder per Video"],
+/* a link instead of the file */
+["Язык КП и портала", "Language of the offer and the portal", "Teklifin ve portalın dili", "Język oferty i portalu", "Sprache des Angebots und des Portals"],
+["Как отправить", "How to send", "Nasıl gönderilsin", "Jak wysłać", "Versandart"],
+["Ссылка вместо файла", "A link instead of the file", "Dosya yerine bağlantı", "Link zamiast pliku", "Link statt Datei"],
+["Клиент откроет КП в браузере и сам скачает PDF", "The client opens the offer in a browser and downloads the PDF", "Müşteri teklifi tarayıcıda açar ve PDF'i kendisi indirir", "Klient otworzy ofertę w przeglądarce i sam pobierze PDF", "Der Kunde öffnet das Angebot im Browser und lädt das PDF selbst herunter"],
+["Клиент откроет КП в браузере и сам скачает PDF. Приложение и регистрация ему не нужны.", "The client opens the offer in a browser and downloads the PDF. No app or registration is needed.", "Müşteri teklifi tarayıcıda açar ve PDF'i kendisi indirir. Uygulama veya kayıt gerekmez.", "Klient otworzy ofertę w przeglądarce i sam pobierze PDF. Nie potrzebuje aplikacji ani rejestracji.", "Der Kunde öffnet das Angebot im Browser und lädt das PDF selbst herunter. App und Registrierung sind nicht nötig."],
+["Клиент откроет КП по ссылке и сам скачает PDF.", "The client opens the offer by the link and downloads the PDF.", "Müşteri teklifi bağlantıdan açar ve PDF'i kendisi indirir.", "Klient otworzy ofertę z linku i sam pobierze PDF.", "Der Kunde öffnet das Angebot über den Link und lädt das PDF selbst herunter."],
+["Готовлю ссылку…", "Preparing the link…", "Bağlantı hazırlanıyor…", "Przygotowuję link…", "Link wird erstellt…"],
+["Не удалось сделать ссылку. Проверьте интернет или отправьте PDF файлом", "The link could not be created. Check the internet or send the PDF as a file", "Bağlantı oluşturulamadı. İnterneti kontrol edin veya PDF'i dosya olarak gönderin", "Nie udało się utworzyć linku. Sprawdź internet albo wyślij PDF jako plik", "Der Link konnte nicht erstellt werden. Prüfen Sie das Internet oder senden Sie das PDF als Datei"],
+["Скопировать текст со ссылкой", "Copy the text with the link", "Metni bağlantıyla kopyala", "Skopiuj tekst z linkiem", "Text mit Link kopieren"],
+["Как увидит клиент", "What the client will see", "Müşteri ne görecek", "Co zobaczy klient", "So sieht es der Kunde"],
+["Скопировать ссылку", "Copy the link", "Bağlantıyı kopyala", "Skopiuj link", "Link kopieren"],
+["Ссылка скопирована", "Link copied", "Bağlantı kopyalandı", "Link skopiowany", "Link kopiert"],
 /* the register */
 ["Реестр", "Register", "Kayıtlar", "Rejestr", "Register"],
 ["Реестр отправленных КП", "Register of sent offers", "Gönderilen teklif kayıtları", "Rejestr wysłanych ofert", "Register der gesendeten Angebote"],
@@ -92,6 +106,13 @@
 ["за всё время", "for all time", "tüm zamanlar", "za cały okres", "für den gesamten Zeitraum"],
 ["Всё время", "All time", "Tüm zamanlar", "Cały okres", "Gesamter Zeitraum"],
 ["Поиск: агент, агентство, юнит", "Search: agent, agency, unit", "Ara: danışman, acente, konut", "Szukaj: agent, agencja, lokal", "Suche: Makler, Agentur, Einheit"],
+["Впишите цену юнита. Её сообщает отдел продаж застройщика.", "Enter the unit price. The developer's sales office gives it.", "Konutun fiyatını yazın. Fiyatı geliştiricinin satış ofisi verir.", "Wpisz cenę lokalu. Podaje ją biuro sprzedaży dewelopera.", "Tragen Sie den Preis der Einheit ein. Sie erhalten ihn vom Verkaufsbüro des Bauträgers."],
+["Впишите цену, и здесь появится КП", "Enter the price and the offer will appear here", "Fiyatı yazın, teklif burada görünecek", "Wpisz cenę, a oferta pojawi się tutaj", "Preis eintragen, dann erscheint das Angebot hier"],
+["Впишите цену в КП", "Enter the price", "Fiyatı yazın", "Wpisz cenę", "Preis eintragen"],
+["Логотип застройщика и ваши контакты", "Developer's logo and your contacts", "Geliştiricinin logosu ve sizin iletişim bilgileriniz", "Logo dewelopera i Twoje dane", "Logo des Bauträgers und Ihre Kontakte"],
+["Цена, £", "Price, £", "Fiyat, £", "Cena, £", "Preis, £"],
+["впишите цену", "enter the price", "fiyatı yazın", "wpisz cenę", "Preis eintragen"],
+["КП пока нет.", "No offers yet.", "Henüz teklif yok.", "Nie ma jeszcze ofert.", "Noch keine Angebote."],
 ["{0} предложения", "{0} offers", "{0} teklif", "{0} oferty", "{0} Angebote"],
 ["{0} предложений", "{0} offers", "{0} teklif", "{0} ofert", "{0} Angebote"],
 ["{0} строка", "{0} row", "{0} satır", "{0} wiersz", "{0} Zeile"],
@@ -123,6 +144,7 @@
 ["компьютер", "computer", "bilgisayar", "komputer", "Computer"],
 ["Канал записывается, когда агент нажимает кнопку отправки. Данные клиентов в реестр не попадают.", "The channel is recorded when the agent presses a send button. No client data goes into the register.", "Kanal, danışman gönder düğmesine bastığında kaydedilir. Müşteri bilgileri kayda girmez.", "Kanał zapisuje się, gdy agent naciska przycisk wysyłki. Dane klientów nie trafiają do rejestru.", "Der Kanal wird erfasst, wenn der Makler auf Senden drückt. Kundendaten kommen nicht ins Register."],
 ["активность агентов", "agent activity", "danışman etkinliği", "aktywność agentów", "Aktivität der Makler"],
+["КП отправлено", "Offers sent", "Gönderilen teklif", "Wysłane oferty", "Angebote gesendet"],
 ["Отправлено КП", "Offers sent", "Gönderilen teklif", "Wysłane oferty", "Gesendete Angebote"],
 ["Агентов работали с КП", "Agents who worked with offers", "Teklifle çalışan danışman", "Agenci, którzy pracowali z ofertami", "Makler, die Angebote genutzt haben"],
 ["Скачали PDF или скопировали текст", "Downloaded a PDF or copied the text", "PDF indirildi veya metin kopyalandı", "Pobrano PDF lub skopiowano tekst", "PDF heruntergeladen oder Text kopiert"],
@@ -137,6 +159,7 @@
 /* the same phrase for every app */
 ...['WhatsApp', 'Telegram', 'Viber', 'Gmail'].flatMap(n => [
   ['Открыть ' + n, 'Open ' + n, n + ' aç', 'Otwórz ' + n, n + ' öffnen'],
+  ['Открыть приложение ' + n, 'Open the ' + n + ' app', n + ' uygulamasını aç', 'Otwórz aplikację ' + n, n + '-App öffnen'],
   ['Откройте ' + n + ', текст уже вставлен', 'Open ' + n + ', the text is already there', n + ' açın, metin hazır', 'Otwórz ' + n + ', tekst jest już wklejony', n + ' öffnen, der Text ist schon eingefügt'],
   ['Откроется меню «Поделиться». PDF и текст уже прикреплены, выберите ' + n + ' и клиента.', 'The Share menu will open. The PDF and the text are already attached: choose ' + n + ' and the client.', 'Paylaş menüsü açılacak. PDF ve metin eklendi: ' + n + ' ve müşteriyi seçin.', 'Otworzy się menu udostępniania. PDF i tekst są już załączone: wybierz ' + n + ' i klienta.', 'Das Teilen-Menü öffnet sich. PDF und Text sind schon angehängt: ' + n + ' und Kunden auswählen.']
 ])
