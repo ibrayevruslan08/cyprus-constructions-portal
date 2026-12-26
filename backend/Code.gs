@@ -1,6 +1,6 @@
 /**
  * Cyprus Constructions agent portal · server (Google Apps Script bound to a Google Sheet).
- * Setup: backend/SETUP.md. Sheets "Agents", "Offers", "Units" are created automatically.
+ * Setup: backend/SETUP.md. Sheets "Agents", "Offers", "Units", "Sends" are created automatically.
  *
  * 1) Change ADMIN_PASSWORD below before deploying.
  * 2) Passwords of agents never reach the server in plain text: the browser sends a SHA-256 hash.
@@ -11,6 +11,9 @@ const ADMIN_PASSWORD = 'СМЕНИТЕ-ПАРОЛЬ';
 const AGENT_COLS = ['id', 'created', 'fn', 'ln', 'agency', 'role', 'city', 'email', 'phone', 'web', 'hash', 'token', 'lastLogin', 'logins', 'offers', 'blocked', 'logo'];
 const OFFER_COLS = ['id', 'agentId', 'agent', 'phone', 'name', 'units', 'total', 'brand', 'status', 'created', 'updated', 'json'];
 const UNIT_COLS = ['key', 'status', 'note', 'by', 'updated'];
+/* Register of sent offers: one row per press of "send". Written only by the server, never edited, kept when an agent deletes the offer. */
+const SEND_COLS = ['id', 'at', 'agentId', 'agent', 'agency', 'phone', 'offerId', 'name', 'units', 'total', 'currency', 'channel', 'lang', 'brand', 'device'];
+const CHANNELS = ['whatsapp', 'telegram', 'viber', 'email', 'other', 'pdf', 'copy'];
 const PUBLIC = ['id', 'created', 'fn', 'ln', 'agency', 'role', 'city', 'email', 'phone', 'web', 'token', 'logo'];
 
 /* Works both inside a Google Sheet (Extensions → Apps Script) and as a standalone script: then it creates the sheet "Cyprus Constructions · агенты" itself. */
@@ -80,7 +83,8 @@ function handle_(b) {
     if (!isAdmin_(b)) return { ok: false, error: 'admin' };
     const offers = rows_(sheet_('Offers', OFFER_COLS), OFFER_COLS).map(o => ({ id: str_(o.id), agentId: str_(o.agentId), agent: str_(o.agent), phone: str_(o.phone), name: str_(o.name), units: str_(o.units), total: Number(o.total) || 0, brand: str_(o.brand), status: str_(o.status), created: str_(o.created), updated: str_(o.updated) }));
     const agents = list.map(a => { const o = {}; AGENT_COLS.filter(c => c !== 'hash' && c !== 'token' && c !== 'logo').forEach(c => o[c] = str_(a[c])); return o; });
-    return { ok: true, agents: agents, offers: offers, units: statuses_() };
+    const sends = rows_(sheet_('Sends', SEND_COLS), SEND_COLS).slice(-3000).map(x => { const o = {}; SEND_COLS.forEach(c => o[c] = c === 'total' ? Number(x[c]) || 0 : str_(x[c])); return o; });
+    return { ok: true, agents: agents, offers: offers, sends: sends, units: statuses_() };
   }
   if (b.action === 'setStatus') {
     if (!isAdmin_(b)) return { ok: false, error: 'admin' };
@@ -119,6 +123,16 @@ function handle_(b) {
     me.offers = all.filter(x => x.agentId === me.id).length + (ex ? 0 : 1); write_(ag, AGENT_COLS, me, me._row);
     return { ok: true };
   }
+  if (b.action === 'logSend') {
+    const x = b.send || {}, sh = sheet_('Sends', SEND_COLS), id = clean_(x.id, 40);
+    if (!id || CHANNELS.indexOf(x.channel) < 0) return { ok: false, error: 'bad' };
+    /* the browser repeats a request after a lost connection: the same id is written once */
+    const n = sh.getLastRow(), from = Math.max(2, n - 199);
+    if (n > 1 && sh.getRange(from, 1, n - from + 1, 1).getValues().some(r => String(r[0]) === id)) return { ok: true };
+    write_(sh, SEND_COLS, { id: id, at: now, agentId: me.id, agent: (me.fn + ' ' + me.ln).trim(), agency: me.agency, phone: "'" + str_(me.phone), offerId: clean_(x.offerId, 40), name: clean_(x.name, 200), units: clean_(x.units, 300),
+      total: Number(x.total) || 0, currency: clean_(x.currency, 3), channel: x.channel, lang: clean_(x.lang, 2), brand: x.brand === 'agent' ? 'без логотипа' : 'с логотипом', device: x.device === 'phone' ? 'телефон' : 'компьютер' });
+    return { ok: true };
+  }
   if (b.action === 'deleteOffer') {
     const sh = sheet_('Offers', OFFER_COLS), ex = rows_(sh, OFFER_COLS).find(x => x.id === b.id && x.agentId === me.id);
     if (ex) sh.deleteRow(ex._row);
@@ -142,4 +156,4 @@ function doGet(e) {
   if (p.action === 'status') return out_(handle_({ action: 'status' }));
   return out_({ ok: true, service: 'Cyprus Constructions agent portal' });
 }
-function setup() { sheet_('Agents', AGENT_COLS); sheet_('Offers', OFFER_COLS); sheet_('Units', UNIT_COLS); Logger.log('Таблица: ' + ss_().getUrl()); }
+function setup() { sheet_('Agents', AGENT_COLS); sheet_('Offers', OFFER_COLS); sheet_('Units', UNIT_COLS); sheet_('Sends', SEND_COLS); Logger.log('Таблица: ' + ss_().getUrl()); }

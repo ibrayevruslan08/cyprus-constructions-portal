@@ -1,8 +1,8 @@
 // Runs backend/Code.gs in Node with in-memory stand-ins for the Google services.
 const fs = require('fs'), http = require('http'), crypto = require('crypto');
 const sheets = {};
-class Range {constructor(sh, r, c, h, w){Object.assign(this, {sh, r, c, h, w})} setValues(v){v.forEach((row, i) => {this.sh.rows[this.r - 1 + i] = this.sh.rows[this.r - 1 + i] || []; row.forEach((x, j) => this.sh.rows[this.r - 1 + i][this.c - 1 + j] = x)}); return this} setFontWeight(){return this} setBackground(){return this} setFontColor(){return this}}
-class Sheet {constructor(){this.rows = []} appendRow(r){this.rows.push([...r])} setFrozenRows(){} getRange(r, c, h, w){return new Range(this, r, c, h, w)} getDataRange(){return {getValues: () => this.rows.map(r => [...r])}} deleteRow(n){this.rows.splice(n - 1, 1)}}
+class Range {constructor(sh, r, c, h, w){Object.assign(this, {sh, r, c, h, w})} setValues(v){v.forEach((row, i) => {this.sh.rows[this.r - 1 + i] = this.sh.rows[this.r - 1 + i] || []; row.forEach((x, j) => this.sh.rows[this.r - 1 + i][this.c - 1 + j] = x)}); return this} getValues(){return Array.from({length:this.h}, (_, i) => Array.from({length:this.w}, (_, j) => (this.sh.rows[this.r - 1 + i] || [])[this.c - 1 + j] ?? ''))} setFontWeight(){return this} setBackground(){return this} setFontColor(){return this}}
+class Sheet {constructor(){this.rows = []} appendRow(r){this.rows.push([...r])} setFrozenRows(){} getLastRow(){return this.rows.length} getRange(r, c, h, w){return new Range(this, r, c, h, w)} getDataRange(){return {getValues: () => this.rows.map(r => [...r])}} deleteRow(n){this.rows.splice(n - 1, 1)}}
 const ctx = {
   SpreadsheetApp:{getActiveSpreadsheet:() => ({getSheetByName:n => sheets[n] || null, insertSheet:n => (sheets[n] = new Sheet())})},
   ContentService:{createTextOutput:t => ({t, setMimeType(){return this}}), MimeType:{JSON:'json'}},
