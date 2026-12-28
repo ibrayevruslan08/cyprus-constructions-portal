@@ -32,7 +32,7 @@
 
 1. Откройте [console.cloud.google.com/auth/clients](https://console.cloud.google.com/auth/clients), создайте проект. Если Google попросит, заполните **Get started**: название, email, **External**, контактный email.
 2. **Clients → Create client → Web application**. В **Authorized JavaScript origins** добавьте адрес сайта без пути и без `/` на конце: `https://ibrayevruslan08.github.io`. **Authorized redirect URIs** оставьте пустым. Нажмите **Create** и скопируйте **Client ID**. Client secret не нужен, никуда его не вставляйте.
-3. **Audience → Publish app**.
+3. **Audience** не трогайте. Статус **Testing** подходит: портал берёт у Google только имя и почту, а для таких сайтов [список тестовых пользователей не действует](https://support.google.com/cloud/answer/15549945). Кнопка **Publish app** серая, пока в **Branding** нет ссылок на сайт и политику конфиденциальности.
 4. В Apps Script вставьте новый `backend/Code.gs`. В строке 9 верните свой пароль администратора, в строке 11 впишите ключ: `const GOOGLE_CLIENT_ID = '….apps.googleusercontent.com';`
 5. Выберите функцию **setup** и нажмите **Выполнить**. Google попросит новое разрешение (подключаться к внешнему сервису), оно нужно, чтобы сервер проверял вход. В журнале должно быть «Вход через Google: ключ принят».
 6. **Развернуть → Управление развертываниями → карандаш → Новая версия → Развернуть**.
